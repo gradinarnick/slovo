@@ -235,7 +235,7 @@ textarea.note:focus{outline:2px solid var(--acc);border-color:transparent}
 #ws{top:calc(52px + env(safe-area-inset-top));padding:0;gap:2px;background:var(--tb)}
 .win{border-radius:0;box-shadow:none;background:var(--bg)}
 #ws:not(.multi) .wh{display:none}
-.wh{height:34px;background:#2b2b2b;border:0;color:#eee}
+.wh{height:34px;background:var(--tb);border:0;color:#eee}
 .wh .hb,.wh .hp,.wh .ht{color:#eee}.wh .hb{width:34px;height:34px}.wh .hb:hover,.wh .hp:hover{background:rgba(255,255,255,.12)}
 .wh [data-act=menu]{display:none}
 .hp.pos{font:700 14px Inter}
@@ -248,7 +248,7 @@ textarea.note:focus{outline:2px solid var(--acc);border-color:transparent}
 .v:hover{background:transparent}
 .v.sel{background:var(--acc2);box-shadow:0 0 0 3px var(--acc2)}
 .nt{color:var(--nt)}.noital .nt{font-style:normal;color:inherit}
-.xm{color:var(--vn);font:400 .8em Inter,sans-serif;white-space:nowrap;cursor:pointer;padding:0 2px}
+.xm{color:var(--xm,var(--vn));font:400 .8em Inter,sans-serif;white-space:nowrap;cursor:pointer;padding:0 2px}
 .tw{cursor:pointer;border-radius:4px;padding:0 1px}.tw:active{background:var(--acc2)}.tws{font:600 .55em Inter;color:var(--vn);margin-left:1px}
 .he .tw{margin-left:.2em}
 .bar-in{background:var(--tb);border-color:#111;color:#fff}.bar-in .ab{color:#ddd}.bar-in .ab:hover{background:rgba(255,255,255,.12);color:#fff}.bref{color:#fff}.dots{border-color:rgba(255,255,255,.2)}
