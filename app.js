@@ -309,7 +309,7 @@ function verseHtml(t, rtl) {
     if (tag === 'f') {const end = t.indexOf('</f>', re.lastIndex); if (!close && end > -1) {const n = t.slice(re.lastIndex, end); re.lastIndex = end + 4; out.push(`<sup class="fn">${esc(n.replace(/[\[\]]/g, ''))}</sup>`)} continue}
     if (tag === 'h') {const end = t.indexOf('</h>', re.lastIndex); if (!close && end > -1) {re.lastIndex = end + 4} continue}
     const map = {J: 'span class="J"', n: 'span class="nt"', i: 'i', e: 'b', t: 'span', b: 'b', em: 'i', strong: 'b', font: 'span'};
-    if (tag === 'br' || tag === 'pb') {out.push(' '); continue}
+    if (tag === 'br' || tag === 'pb') {out.push(S.set.poetry === false ? ' ' : '<span class="ln"></span>'); continue}
     if (!map[tag]) continue;
     if (close) {if (open.includes(tag)) {out.push(`</${map[tag].split(' ')[0]}>`); open.splice(open.lastIndexOf(tag), 1)}} else {out.push(`<${map[tag]}>`); open.push(tag)}
   }
@@ -441,6 +441,18 @@ async function subheads(b, c, mid = S.main) {
   }
   return res;
 }
+async function cmVerses(b, c) {
+  const set = new Set(); let ab = '';
+  for (const m of ofType('commentary')) {
+    if (S.set.cmOff.includes(m.id)) continue;
+    try {const d = await db(m.id);
+      for (const r of q(d, 'SELECT chapter_number_from cf,verse_number_from vf,chapter_number_to ct,verse_number_to vt FROM commentaries WHERE book_number=? AND chapter_number_from<=? AND (CASE WHEN chapter_number_to>0 THEN chapter_number_to ELSE chapter_number_from END)>=? LIMIT 800', [b, c, c])) {
+        const cf = +r.cf, vf = +r.vf, ct = +r.ct || cf, vt = +r.vt || vf; if (!vf) continue;
+        const a = c > cf ? 1 : vf, z = c < ct ? 400 : vt; for (let v = a; v <= Math.min(z, a + 40); v++) set.add(v);
+      } if (!ab) ab = abbr(m)} catch {}
+  }
+  return {set, ab};
+}
 async function comments(b, c, v) {
   const out = [];
   for (const m of ofType('commentary')) {
@@ -500,7 +512,7 @@ Object.assign(ICON, {
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>', mods: '<path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="m16 5 3.8-1 3 15.4-3.8 1z"/>', style: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.4 0 2-1 2-2s-1-1.7-1-2.7 1-1.8 2.2-1.8H18a2.5 2.5 0 0 0 2.5-2.5A8.5 8.5 0 0 0 12 3.5z"/><circle cx="8" cy="11" r="1"/><circle cx="11" cy="7.5" r="1"/><circle cx="15.5" cy="8" r="1"/>',
   cloud: '<path d="M7 18h10a4 4 0 0 0 .6-8A6 6 0 0 0 6 9.5 4.3 4.3 0 0 0 7 18z"/>', grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
   data: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/>', info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.5"/>', plus: '<path d="M12 5v14M5 12h14"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
-  il: '<path d="M4 6h5M4 10h4M13 6h7M13 10h5M4 15h5M4 19h4M13 15h7M13 19h5"/>', back: '<path d="M19 12H5M11 6l-6 6 6 6"/>', swap: '<path d="M7 7h12l-3-3M17 17H5l3 3"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+  il: '<path d="M4 6h5M4 10h4M13 6h7M13 10h5M4 15h5M4 19h4M13 15h7M13 19h5"/>', back: '<path d="M19 12H5M11 6l-6 6 6 6"/>', fwd: '<path d="M5 12h14M13 6l6 6-6 6"/>', swap: '<path d="M7 7h12l-3-3M17 17H5l3 3"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
 });
 const uid = () => Math.random().toString(36).slice(2, 8);
 function defWins() {
@@ -555,7 +567,7 @@ const GRID = [['act:prev', 'Предыд. глава', 'left'], ['act:next', 'С
 function renderTb() {
   const w0 = S.win.find(w => w.t === 'bible'); const m = S.mods.get(w0?.m); const {b, c} = S.pos; const sel = S.sel;
   const nb = S.win.filter(w => w.t === 'bible').length;
-  $('#tb').innerHTML = `<button class="tbm" data-wmod="${w0?.id}">${esc(abbr(m))}${nb > 1 ? '+' : ''}</button><button class="tbg ${S.gm ? 'on' : ''}" data-act="gm" aria-label="Меню">=${R.on ? '<i class="rdot"></i>' : ''}</button><button class="tbr" data-act="books">${esc(bkShort(b, m))} ${c}${sel && sel.b === b && sel.c === c ? ':' + sel.v : ''}</button><button data-panel="search" aria-label="Поиск">${ic('search')}</button><button data-act="hback" aria-label="Назад" ${S.hist?.length ? '' : 'class="off"'}>${ic('back')}</button><button data-act="more" aria-label="Ещё">${ic('more')}</button>`;
+  $('#tb').innerHTML = `<button class="tbm" data-wmod="${w0?.id}">${esc(abbr(m))}${nb > 1 ? '+' : ''}</button><button class="tbg ${S.gm ? 'on' : ''}" data-act="gm" aria-label="Меню">=${R.on ? '<i class="rdot"></i>' : ''}</button><button class="tbr" data-act="books">${esc(bkShort(b, m))} ${c}${sel && sel.b === b && sel.c === c ? ':' + sel.v : ''}</button><button data-panel="search" aria-label="Поиск">${ic('search')}</button><button data-act="hback" aria-label="Назад" ${S.hist?.length ? '' : 'class="off"'}>${ic('back')}</button><button data-act="hfwd" aria-label="Вперёд" ${S.fwd?.length ? '' : 'class="off"'}>${ic('fwd')}</button><button data-act="more" aria-label="Ещё">${ic('more')}</button>`;
   const g = $('#gm'); g.className = S.gm ? '' : 'hid';
   g.innerHTML = S.gm ? GRID.map(([a, l, i]) => { const [k, v] = a.split(':'); return `<button ${k === 'act' ? `data-act="${v}"` : k === 'panel' ? `data-panel="${v}"` : `data-addwin="${v}"`}>${ic(i)}<span>${l}</span></button>` }).join('') : '';
 }
@@ -588,18 +600,19 @@ const abbr = m => !m ? '—' : (m.id.replace(/\.(cm|dic|xr|sh)$/, '').length <= 
 
 async function renderBible(w, body) {
   const {b, c} = S.pos; const m = S.mods.get(w.m); if (!m) {body.innerHTML = ''; return}
-  const key = `${w.m}|${b}|${c}|${w.il ? 1 : 0}|${S.set.strong}${S.set.morph}${S.set.vnl}${S.set.jred}${S.set.showCh}${S.set.showVn}${S.set.showSh}${S.set.showXr}${S.set.ital}${S.set.tapWord}${S.set.bcol}|${[...S.notes.values()].filter(n => n.b === b && n.c === c).map(n => n.t).join()}`;
+  const key = `${w.m}|${b}|${c}|${w.il ? 1 : 0}|${S.set.showCmk}${S.set.poetry}${S.set.strong}${S.set.morph}${S.set.vnl}${S.set.jred}${S.set.showCh}${S.set.showVn}${S.set.showSh}${S.set.showXr}${S.set.ital}${S.set.tapWord}${S.set.bcol}|${[...S.notes.values()].filter(n => n.b === b && n.c === c).map(n => n.t).join()}`;
   const sameCh = body.dataset.ch === `${w.m}|${b}|${c}`;
   if (body.dataset.key === key) {markSel(body); return}
   if (!m.present.includes(b)) {body.dataset.key = key; body.dataset.ch = ''; body.innerHTML = `<p class="muted pad">В модуле «${esc(m.name)}» нет книги «${esc(bkName(b))}».</p>`; return}
   const [rows, sh, n] = await Promise.all([chapter(w.m, b, c), subheads(b, c, w.m).catch(() => ({})), chapters(w.m, b)]);
   let words = null;
   if ((w.il || S.set.tapWord) && m.words) {const d = await db(w.m); words = {}; for (const r of q(d, 'SELECT verse,word,translit,strong,morph,gloss FROM words WHERE book_number=? AND chapter=? ORDER BY verse,pos', [b, c])) (words[r.verse] ||= []).push(r)}
+  const cmk = S.set.showCmk !== false ? await cmVerses(b, c).catch(() => ({set: new Set(), ab: ''})) : {set: new Set(), ab: ''};
   let xc = {}; if (S.set.showXr) {try {for (const xm of ofType('xref')) {const d = await db(xm.id); for (const r of q(d, 'SELECT verse,COUNT(*) n FROM cross_references WHERE book=? AND chapter=? GROUP BY verse', [b, c])) xc[r.verse] = (xc[r.verse] || 0) + r.n}} catch {}}
   const cls = `txt ${S.set.showVn ? '' : 'nonum'} ${S.set.ital ? '' : 'noital'} ${m.rtl ? 'he' : ''} ${S.set.strong ? '' : 'hideS'} ${S.set.morph ? '' : 'hideM'} ${S.set.vnl ? 'vnl' : ''} ${S.set.jred ? '' : 'nored'}`;
   const vc = v => {const x = S.notes.get(nkey(b, c, v)); return `v${x?.text ? ' hasnote' : ''}${x?.bm ? ' bm' : ''}${x?.color ? ' hl' + x.color : ''}`};
   const html = `<div class="${cls}">${S.set.showCh ? `<h3 class="ct" style="${S.set.bcol ? '--bc:' + bcolor(b) : ''}">${esc(bkName(b, m))} ${c}</h3>` : ''}`
-    + rows.map(r => `${S.set.showSh ? (sh[r.verse] || []).map(t => `<div class="sh">${esc(plain(t))}</div>`).join('') : ''}<span class="${vc(r.verse)}" data-v="${r.verse}"><span class="vn">${r.verse}</span>${words && words[r.verse] ? `<span class="il">${words[r.verse].map(x => `<span class="iw" data-strong="${esc(x.strong)}"><b>${esc(x.word)}</b><i>${esc(x.gloss)}</i><small>${esc(x.strong)} ${esc(x.morph)}</small></span>`).join('')}</span>` : words && words[r.verse] && S.set.tapWord ? words[r.verse].map(x => `<span class="tw" data-strong="${esc(x.strong)}">${esc(x.word)}${S.set.strong ? `<sup class="tws">${esc(x.strong)}</sup>` : ''}</span>`).join(' ') : verseHtml(r.text)}${xc[r.verse] ? ` <span class="xm" data-xr="${r.verse}">[⇅&#8201;${xc[r.verse]}]</span>` : ''}</span> `).join('')
+    + rows.map(r => `${S.set.showSh ? (sh[r.verse] || []).map(t => `<div class="sh">${esc(plain(t))}</div>`).join('') : ''}<span class="${vc(r.verse)}" data-v="${r.verse}"><span class="vn">${r.verse}</span>${words && words[r.verse] ? `<span class="il">${words[r.verse].map(x => `<span class="iw" data-strong="${esc(x.strong)}"><b>${esc(x.word)}</b><i>${esc(x.gloss)}</i><small>${esc(x.strong)} ${esc(x.morph)}</small></span>`).join('')}</span>` : words && words[r.verse] && S.set.tapWord ? words[r.verse].map(x => `<span class="tw" data-strong="${esc(x.strong)}">${esc(x.word)}${S.set.strong ? `<sup class="tws">${esc(x.strong)}</sup>` : ''}</span>`).join(' ') : verseHtml(r.text)}${cmk.set.has(r.verse) ? `<sup class="cmk">${esc(cmk.ab || 'К')}</sup>` : ''}${xc[r.verse] ? ` <span class="xm" data-xr="${r.verse}">[⇅&#8201;${xc[r.verse]}]</span>` : ''}</span> `).join('')
     + `</div><div class="chnav"><button data-act="prev">${ic('left')} Назад</button><span class="muted">${c} / ${n}</span><button data-act="next">Дальше ${ic('right')}</button></div>`;
   const st = body.scrollTop; body.innerHTML = html; body.dataset.key = key;
   if (sameCh) body.scrollTop = st; else if (S.scrollTo) body.querySelector(`[data-v="${S.scrollTo}"]`)?.scrollIntoView({block: 'center'}); else body.scrollTop = 0;
@@ -883,7 +896,7 @@ function persist() {LS.set('pos', S.pos); LS.set('main', S.main); LS.set('dic', 
 async function go(b, c, v) {
   const m = S.mods.get(S.main);
   if (m && !m.present.includes(b)) {const w0 = S.win.find(w => w.t === 'bible'); const alt = bibles().find(x => x.present.includes(b)); if (alt && w0) w0.m = alt.id}
-  if (S.pos.b !== b || S.pos.c !== c) {(S.hist ||= []).push({...S.pos}); if (S.hist.length > 60) S.hist.shift()}
+  if (S.pos.b !== b || S.pos.c !== c) {(S.hist ||= []).push({...S.pos}); S.fwd = []; if (S.hist.length > 60) S.hist.shift()}
   S.pos = {b, c}; S.sel = v ? {b, c, v} : null; S.scrollTo = v || null; S.panel = null; persist(); closeSheet(); $('.pop')?.remove(); render();
 }
 async function step(d) {
@@ -991,7 +1004,8 @@ document.addEventListener('click', async e => {
     case 'menu': S.panel = S.panel === 'menu' ? null : 'menu'; renderPanel(); break;
     case 'pback': S.panel = 'menu'; renderPanel(); break;
     case 'gm': S.gm = !S.gm; renderTb(); break;
-    case 'hback': {const p = S.hist?.pop(); if (p) {S.pos = {b: p.b, c: p.c}; S.sel = null; persist(); render()} break}
+    case 'hfwd': {const p = S.fwd?.pop(); if (p) {(S.hist ||= []).push({...S.pos}); S.pos = {b: p.b, c: p.c}; S.sel = null; persist(); render()} break}
+    case 'hback': {const p = S.hist?.pop(); if (p) {(S.fwd ||= []).push({...S.pos}); S.pos = {b: p.b, c: p.c}; S.sel = null; persist(); render()} break}
     case 'more': showPop(t, `<b>Ещё</b><div class="pm"><button data-panel="layout">Расположение окон</button><button data-panel="ai">ИИ (Gemini)</button><button data-panel="sync">Облачная синхронизация</button><button data-panel="notes">Аннотации и заметки</button><button data-panel="data">Экспорт и импорт данных</button></div>`); break;
     case 'colreset': S.set.col = {}; saveSet(); applyStyle(); renderPanel(); break;
     case 'prev': step(-1); break; case 'next': step(1); break;

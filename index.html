@@ -221,7 +221,7 @@ textarea.note:focus{outline:2px solid var(--acc);border-color:transparent}
 <style id="mbcss">
 /* ===== вид как в MyBible: тёмная панель, пергамент, крупный текст ===== */
 :root{--vn:#b0832a;--head:#000;--nt:#7a7656;--tb:#3a3a3a}
-#tb{position:fixed;left:0;right:0;top:0;z-index:26;display:grid;grid-template-columns:1.25fr 1fr 2.6fr 1fr 1fr .8fr;background:var(--tb);padding-top:env(safe-area-inset-top);height:calc(52px + env(safe-area-inset-top))}
+#tb{position:fixed;left:0;right:0;top:0;z-index:26;display:grid;grid-template-columns:1.25fr 1fr 2.6fr 1fr 1fr 1fr .8fr;background:var(--tb);padding-top:env(safe-area-inset-top);height:calc(52px + env(safe-area-inset-top))}
 #tb button{color:#fff;font:700 17px/1 Inter,system-ui,sans-serif;display:grid;place-items:center;border-left:1px solid rgba(0,0,0,.45);min-width:0;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #tb button:first-child{border-left:0}
 #tb button:active,#tb button.on{background:rgba(255,255,255,.14)}
@@ -248,6 +248,7 @@ textarea.note:focus{outline:2px solid var(--acc);border-color:transparent}
 .v:hover{background:transparent}
 .v.sel{background:var(--acc2);box-shadow:0 0 0 3px var(--acc2)}
 .nt{color:var(--nt)}.noital .nt{font-style:normal;color:inherit}
+.cmk{color:#2e6fb5;font:700 .78em Inter,sans-serif;margin-left:3px;vertical-align:super;line-height:0;white-space:nowrap}.ln{display:block;height:0;margin-left:1em}.txt .v:has(.ln){display:block}
 .xm{color:var(--xm,var(--vn));font:400 .8em Inter,sans-serif;white-space:nowrap;cursor:pointer;padding:0 2px}
 .tw{cursor:pointer;border-radius:4px;padding:0 1px}.tw:active{background:var(--acc2)}.tws{font:600 .55em Inter;color:var(--vn);margin-left:1px}
 .he .tw{margin-left:.2em}
