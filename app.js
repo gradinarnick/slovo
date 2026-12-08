@@ -1134,21 +1134,37 @@ document.addEventListener('click', e => {const b = e.target.closest('[data-elres
 
 /* ---------- синхронная прокрутка окон Библии ---------- */
 let SYNCING = false;
+function syncMap(body) {
+  const key = body.scrollHeight + ':' + body.clientHeight + ':' + body.clientWidth;
+  if (body._mk === key && body._mp) return body._mp;
+  const max = Math.max(0, body.scrollHeight - body.clientHeight), base = body.getBoundingClientRect().top - body.scrollTop;
+  const m = new Map(); let last = -1;
+  for (const e of body.querySelectorAll('.v[data-v]')) {const v = +e.dataset.v; if (m.has(v)) continue; const t = Math.min(max, Math.max(last, e.getBoundingClientRect().top - base)); m.set(v, t); last = t}
+  body._mk = key; body._mp = {m, max}; return body._mp;
+}
+function syncTo(src, dst) {
+  const A = syncMap(src), B = syncMap(dst); const s = src.scrollTop;
+  const xs = [0], ys = [0];
+  for (const [v, t] of A.m) {const u = B.m.get(v); if (u == null || t <= xs[xs.length - 1]) continue; xs.push(t); ys.push(Math.max(u, ys[ys.length - 1]))}
+  if (A.max > xs[xs.length - 1]) {xs.push(A.max); ys.push(Math.max(B.max, ys[ys.length - 1]))}
+  let i = 0; while (i < xs.length - 2 && s >= xs[i + 1]) i++;
+  const dx = xs[i + 1] - xs[i]; const f = dx > 0 ? Math.min(1, Math.max(0, (s - xs[i]) / dx)) : 0;
+  const y = xs.length < 2 ? s : ys[i] + f * (ys[i + 1] - ys[i]);
+  if (Math.abs(dst.scrollTop - y) < 0.5) return;
+  dst._set = y; dst.scrollTop = y;
+}
 function bindSync(body, w) {
-  if (body._sync) return; body._sync = true;
+  if (body._sync) return; body._sync = true; let raf = 0;
   body.addEventListener('scroll', () => {
-    if (SYNCING) return; const P = winPos(w);
-    const others = bibleWins().filter(o => o.id !== w.id && winPos(o).b === P.b && winPos(o).c === P.c); if (!others.length) return;
-    const br = body.getBoundingClientRect(); const top = br.top + 4;
-    const vs = [...body.querySelectorAll('.v[data-v]')]; const sv = vs.find(e => e.getBoundingClientRect().bottom > top);
-    SYNCING = true;
-    for (const o of others) {
-      const ob = document.querySelector(`.win[data-w="${o.id}"] .wb`); if (!ob) continue;
-      const tv = sv && ob.querySelector(`.v[data-v="${sv.dataset.v}"]`);
-      if (tv) {const d = sv.getBoundingClientRect().top - br.top; ob.scrollTop += (tv.getBoundingClientRect().top - ob.getBoundingClientRect().top) - d}
-      else {const r = body.scrollTop / Math.max(1, body.scrollHeight - body.clientHeight); ob.scrollTop = r * (ob.scrollHeight - ob.clientHeight)}
-    }
-    requestAnimationFrame(() => requestAnimationFrame(() => {SYNCING = false}));
+    if (body._set != null && Math.abs(body.scrollTop - body._set) < 2) {body._set = null; return}
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0; const P = winPos(w);
+      for (const o of bibleWins()) {
+        if (o.id === w.id) continue; const Q = winPos(o); if (Q.b !== P.b || Q.c !== P.c) continue;
+        const ob = document.querySelector(`.win[data-w="${o.id}"] .wb`); if (ob) syncTo(body, ob);
+      }
+    });
   }, {passive: true});
 }
 
