@@ -542,12 +542,26 @@ const STYLES = [
   {id: 'amoled', name: 'Чёрный', dark: 1, bg: '#000000', bg2: '#0e0e0e', bg3: '#1c1c1c', ink: '#d9d9d9', ink2: '#9a9a9a', ink3: '#6a6a6a', line: '#222222', acc: '#79b8ff', acc2: '#11243a', jesus: '#ff7b72', panel: '#080808'},
 ];
 const FONTS = [['Literata', 'Literata'], ['PT Serif', 'PT Serif'], ['Noto Serif', 'Noto Serif'], ['Inter', 'Inter'], ['Georgia', 'Georgia']];
+const ELS = [['txt', 'Текст Библии', '.txt .v'], ['vn', 'Номера стихов', '.txt .vn'], ['ct', 'Заголовки глав', '.txt .ct'], ['sh', 'Заголовки разделов', '.txt .sh'], ['J', 'Слова Иисуса', '.txt .J'], ['nt', 'Вставленные слова', '.txt .nt'], ['xm', 'Перекрёстные ссылки', '.txt .xm'], ['cmk', 'Ссылки на комментарии', '.txt .cmk'], ['fn', 'Сноски', '.txt .fn']];
+function elCss(dark) {
+  const E = S.set.el || {}; let css = '';
+  for (const [k, , sel] of ELS) {const e = E[k]; if (!e) continue; const col = dark ? e.cn || e.c : e.c;
+    css += `${sel}{${col ? `color:${col}!important;` : ''}${e.b != null ? `font-weight:${e.b ? 700 : 400}!important;` : ''}${e.i != null ? `font-style:${e.i ? 'italic' : 'normal'}!important;` : ''}${e.u != null ? `text-decoration:${e.u ? 'underline' : 'none'}!important;` : ''}${e.sz ? `font-size:${e.sz}%!important;` : ''}}`}
+  let s = document.getElementById('elcss'); if (!s) {s = document.createElement('style'); s.id = 'elcss'; document.head.appendChild(s)} s.textContent = css;
+}
+function pEls() {
+  const E = S.set.el || {};
+  return `<h4 class="sub">Элементы текста (как «Тема оформления» в MyBible)</h4><div class="els">${ELS.map(([k, l]) => {const e = E[k] || {}; return `<div class="elr"><b>${l}</b><label>день <input type="color" data-el="${k}.c" value="${e.c || '#000000'}"></label><label>ночь <input type="color" data-el="${k}.cn" value="${e.cn || '#ffffff'}"></label>
+      <label><input type="checkbox" data-el="${k}.b" ${e.b ? 'checked' : ''}> жирный</label><label><input type="checkbox" data-el="${k}.i" ${e.i ? 'checked' : ''}> курсив</label><label><input type="checkbox" data-el="${k}.u" ${e.u ? 'checked' : ''}> подчёрк.</label>
+      <label>размер <input type="range" min="60" max="200" step="5" value="${e.sz || 100}" data-el="${k}.sz"> ${e.sz || 100}%</label><button class="btn sec" data-elreset="${k}">Сброс</button></div>`}).join('')}</div>`;
+}
 function applyStyle() {
   const st = STYLES.find(s => s.id === S.set.theme) || STYLES[0]; const r = document.documentElement.style;
   for (const k of ['bg', 'bg2', 'bg3', 'ink', 'ink2', 'ink3', 'line', 'acc', 'acc2', 'jesus', 'panel']) r.setProperty('--' + k, st[k]);
   r.setProperty('--fs', S.set.fs + 'px'); r.setProperty('--lh', S.set.lh); r.setProperty('--ff', `"${S.set.font}", Georgia, serif`);
   r.setProperty('--tb', st.tb || (st.dark ? '#1c1c1c' : '#3a3a3a')); r.setProperty('--vn', st.vn || st.acc); r.setProperty('--head', st.head || st.ink); r.setProperty('--nt', st.nt || st.ink3); r.setProperty('--xm', st.xm || st.vn || st.acc);
   const C = S.set.col || {}; for (const [k, v] of Object.entries({bg: 'bg', ink: 'ink', vn: 'vn', head: 'head', jesus: 'jesus', sel: 'acc2', nt: 'nt', tb: 'tb'})) if (C[k]) r.setProperty('--' + v, C[k]);
+  elCss(!!st.dark);
   r.colorScheme = st.dark ? 'dark' : 'light'; document.documentElement.dataset.dark = st.dark ? 1 : '';
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', C.tb || st.tb || (st.dark ? '#1c1c1c' : '#3a3a3a'));
 }
@@ -567,7 +581,7 @@ const GRID = [['act:prev', 'Предыд. глава', 'left'], ['act:next', 'С
 function renderTb() {
   const w0 = S.win.find(w => w.t === 'bible'); const m = S.mods.get(w0?.m); const {b, c} = S.pos; const sel = S.sel;
   const nb = S.win.filter(w => w.t === 'bible').length;
-  $('#tb').innerHTML = `<button class="tbm" data-wmod="${w0?.id}">${esc(abbr(m))}${nb > 1 ? '+' : ''}</button><button class="tbg ${S.gm ? 'on' : ''}" data-act="gm" aria-label="Меню">=${R.on ? '<i class="rdot"></i>' : ''}</button><button class="tbr" data-act="books">${esc(bkShort(b, m))} ${c}${sel && sel.b === b && sel.c === c ? ':' + sel.v : ''}</button><button data-panel="search" aria-label="Поиск">${ic('search')}</button><button data-act="hback" aria-label="Назад" ${S.hist?.length ? '' : 'class="off"'}>${ic('back')}</button><button data-act="hfwd" aria-label="Вперёд" ${S.fwd?.length ? '' : 'class="off"'}>${ic('fwd')}</button><button data-act="more" aria-label="Ещё">${ic('more')}</button>`;
+  $('#tb').innerHTML = `<button class="tbm" data-wmod="${w0?.id}">${esc(abbr(m))}${nb > 1 ? '+' : ''}</button><button class="tbg" data-act="more" aria-label="Окна">=${R.on ? '<i class="rdot"></i>' : ''}</button><button class="tbr" data-act="books">${esc(bkShort(b, m))} ${c}${sel && sel.b === b && sel.c === c ? ':' + sel.v : ''}</button><button data-panel="search" aria-label="Поиск">${ic('search')}</button><button data-act="hback" aria-label="Назад" ${S.hist?.length ? '' : 'class="off"'}>${ic('back')}</button><button data-act="hfwd" aria-label="Вперёд" ${S.fwd?.length ? '' : 'class="off"'}>${ic('fwd')}</button><button class="${S.gm ? 'on' : ''}" data-act="gm" aria-label="Меню">${ic('more')}</button>`;
   const g = $('#gm'); g.className = S.gm ? '' : 'hid';
   g.innerHTML = S.gm ? GRID.map(([a, l, i]) => { const [k, v] = a.split(':'); return `<button ${k === 'act' ? `data-act="${v}"` : k === 'panel' ? `data-panel="${v}"` : `data-addwin="${v}"`}>${ic(i)}<span>${l}</span></button>` }).join('') : '';
 }
@@ -810,6 +824,7 @@ function pStyles(B) {
     <div class="row"><div class="grow"><b>Размер текста</b><span>${S.set.fs}px</span></div><div class="seg"><button data-fs="-1">A−</button><button data-fs="1">A+</button></div></div>
     <div class="row"><div class="grow"><b>Межстрочный интервал</b><span>${S.set.lh}</span></div><div class="seg">${[1.45, 1.6, 1.75, 1.9].map(v => `<button data-lh="${v}" class="${S.set.lh === v ? 'on' : ''}">${v}</button>`).join('')}</div></div>
     ${[['vnl', 'Каждый стих с новой строки', 'Как в MyBible: стихи столбиком'], ['jred', 'Слова Иисуса красным', ''], ['bcol', 'Цвета групп книг', 'Пятикнижие, Евангелия, Послания и т. д.'], ['strong', 'Номера Стронга в тексте', 'Если они есть в модуле'], ['morph', 'Морфология в тексте', 'Коды разбора после слов']].map(([k, l, d]) => `<div class="row"><div class="grow"><b>${l}</b>${d ? `<span>${d}</span>` : ''}</div><button class="sw ${S.set[k] ? 'on' : ''}" data-tg="${k}" role="switch" aria-checked="${!!S.set[k]}"><i></i></button></div>`).join('')}</div>`;
+  B.insertAdjacentHTML('beforeend', `<div class="lst">${pEls()}</div>`);
 }
 function pSync(B) {
   const u = S.user; const inClaude = /claude\.ai|claudeusercontent/.test(location.host + document.referrer);
@@ -1027,6 +1042,7 @@ document.addEventListener('submit', async e => {
 });
 document.addEventListener('input', e => {
   const t = e.target;
+  if (t.dataset.el) {const [k, f] = t.dataset.el.split('.'); const e = ((S.set.el ||= {})[k] ||= {}); e[f] = t.type === 'checkbox' ? t.checked : t.type === 'range' ? +t.value : t.value; saveSet(); applyStyle(); if (t.type === 'range') t.nextSibling && (t.nextSibling.textContent = ' ' + t.value + '%'); return}
   if (t.dataset.col) {(S.set.col ||= {})[t.dataset.col] = t.value; saveSet(); applyStyle()}
   else if (t.dataset.rng) {S.set[t.dataset.rng] = +t.value; saveSet(); applyStyle(); const o = $('#rv_' + t.dataset.rng); if (o) o.textContent = t.value}
   else if (t.id === 'setq') {const q = t.value.toLowerCase().trim(); document.querySelectorAll('.sbody2 .srow').forEach(r => r.classList.toggle('hid', !!q && !r.textContent.toLowerCase().includes(q))); document.querySelectorAll('.sbody2 .shd').forEach(h => {let n = h.nextElementSibling, any = false; while (n && !n.classList.contains('shd')) {if (!n.classList.contains('hid')) any = true; n = n.nextElementSibling} h.classList.toggle('hid', !!q && !any)})}
@@ -1060,3 +1076,4 @@ const searchRunOrig = searchRun;
   fb().catch(() => syncState('без синхронизации'));
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude/.test(location.host)) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
+document.addEventListener('click', e => {const b = e.target.closest('[data-elreset]'); if (b) {delete (S.set.el || {})[b.dataset.elreset]; saveSet(); applyStyle(); const B = document.getElementById('scb'); if (B) pStyles(B)}});
