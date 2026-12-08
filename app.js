@@ -1,0 +1,1047 @@
+// «Слово» — читалка Библии с модулями MyBible, e-Sword, Zefania, OSIS, BibleQuote, USFM
+import {firebaseConfig} from './config.js';
+const VER = '1.0.0';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast = (t, ms = 2600) => {const e = $('#toast'); e.textContent = t; e.classList.remove('hid'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.add('hid'), ms)};
+const ICON = {
+  chev:'<path d="m6 9 6 6 6-6"/>', x:'<path d="M6 6l12 12M18 6 6 18"/>', left:'<path d="m15 6-6 6 6 6"/>', right:'<path d="m9 6 6 6-6 6"/>',
+  cols:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>', copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+  bm:'<path d="M6 3.5h12v17l-6-4-6 4z"/>', spark:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+  tr:'<path d="M4 5h9M8.5 3v2c0 4-2 7-5 8.5M6 9c1.5 2.5 3.5 4 6 4.5"/><path d="m13 21 4-10 4 10M14.5 17.5h5"/>', aa:'<path d="M3 18 8 6l5 12M4.8 14h6.4"/><path d="M14 18l3.5-8.5L21 18M15.2 15.3h4.6"/>',
+  up:'<path d="M12 19V5M6 11l6-6 6 6"/>', trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', dl:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+};
+const ic = (n, s = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ${s}>${ICON[n]}</svg>`;
+
+/* ---------------- книги ---------------- */
+const BOOKS = [[10,'Быт','Бытие','Gen'],[20,'Исх','Исход','Exo'],[30,'Лев','Левит','Lev'],[40,'Чис','Числа','Num'],[50,'Втор','Второзаконие','Deu'],[60,'Нав','Иисус Навин','Jos'],[70,'Суд','Судьи','Jdg'],[80,'Руф','Руфь','Rut'],[90,'1Цар','1 Царств','1Sa'],[100,'2Цар','2 Царств','2Sa'],[110,'3Цар','3 Царств','1Ki'],[120,'4Цар','4 Царств','2Ki'],[130,'1Пар','1 Паралипоменон','1Ch'],[140,'2Пар','2 Паралипоменон','2Ch'],[790,'Мол','Молитва Манассии','Man'],[150,'Езд','Ездра','Ezr'],[160,'Неем','Неемия','Neh'],[165,'2Езд','2 Ездры','1Es'],[170,'Тов','Товит','Tob'],[180,'Иудф','Иудифь','Jdt'],[190,'Есф','Есфирь','Est'],[220,'Иов','Иов','Job'],[230,'Пс','Псалтирь','Psa'],[240,'Прит','Притчи','Pro'],[250,'Еккл','Екклесиаст','Ecc'],[260,'Песн','Песнь Песней','Sng'],[270,'Прем','Премудрость','Wis'],[280,'Сир','Сирах','Sir'],[290,'Ис','Исаия','Isa'],[300,'Иер','Иеремия','Jer'],[310,'Плач','Плач Иеремии','Lam'],[315,'Посл','Послание Иеремии','LJe'],[320,'Вар','Варух','Bar'],[330,'Иез','Иезекииль','Ezk'],[340,'Дан','Даниил','Dan'],[350,'Ос','Осия','Hos'],[360,'Иоил','Иоиль','Jol'],[370,'Ам','Амос','Amo'],[380,'Авд','Авдий','Oba'],[390,'Иона','Иона','Jon'],[400,'Мих','Михей','Mic'],[410,'Наум','Наум','Nam'],[420,'Авв','Аввакум','Hab'],[430,'Соф','Софония','Zep'],[440,'Агг','Аггей','Hag'],[450,'Зах','Захария','Zec'],[460,'Мал','Малахия','Mal'],[462,'1Мак','1 Маккавейская','1Ma'],[464,'2Мак','2 Маккавейская','2Ma'],[466,'3Мак','3 Маккавейская','3Ma'],[468,'3Езд','3 Ездры','2Es'],[470,'Мф','От Матфея','Mat'],[480,'Мк','От Марка','Mrk'],[490,'Лк','От Луки','Luk'],[500,'Ин','От Иоанна','Jhn'],[510,'Деян','Деяния','Act'],[660,'Иак','Иакова','Jas'],[670,'1Пет','1 Петра','1Pe'],[680,'2Пет','2 Петра','2Pe'],[690,'1Ин','1 Иоанна','1Jn'],[700,'2Ин','2 Иоанна','2Jn'],[710,'3Ин','3 Иоанна','3Jn'],[720,'Иуд','Иуды','Jud'],[520,'Рим','Римлянам','Rom'],[530,'1Кор','1 Коринфянам','1Co'],[540,'2Кор','2 Коринфянам','2Co'],[550,'Гал','Галатам','Gal'],[560,'Еф','Ефесянам','Eph'],[570,'Флп','Филиппийцам','Php'],[580,'Кол','Колоссянам','Col'],[590,'1Фес','1 Фессалоникийцам','1Th'],[600,'2Фес','2 Фессалоникийцам','2Th'],[610,'1Тим','1 Тимофею','1Ti'],[620,'2Тим','2 Тимофею','2Ti'],[630,'Тит','Титу','Tit'],[640,'Флм','Филимону','Phm'],[650,'Евр','Евреям','Heb'],[730,'Откр','Откровение','Rev']];
+const BK = new Map(BOOKS.map(b => [b[0], b]));
+const PROTO = [10,20,30,40,50,60,70,80,90,100,110,120,130,140,150,160,190,220,230,240,250,260,290,300,310,330,340,350,360,370,380,390,400,410,420,430,440,450,460,470,480,490,500,510,520,530,540,550,560,570,580,590,600,610,620,630,640,650,660,670,680,690,700,710,720,730];
+// e-Sword / Zefania / OSIS порядковый номер 1..66 → номер MyBible
+const ESW = [10,20,30,40,50,60,70,80,90,100,110,120,130,140,150,160,190,220,230,240,250,260,290,300,310,330,340,350,360,370,380,390,400,410,420,430,440,450,460,470,480,490,500,510,520,530,540,550,560,570,580,590,600,610,620,630,640,650,660,670,680,690,700,710,720,730];
+const OSIS = {Gen:10,Exod:20,Lev:30,Num:40,Deut:50,Josh:60,Judg:70,Ruth:80,'1Sam':90,'2Sam':100,'1Kgs':110,'2Kgs':120,'1Chr':130,'2Chr':140,Ezra:150,Neh:160,Esth:190,Job:220,Ps:230,Prov:240,Eccl:250,Song:260,Isa:290,Jer:300,Lam:310,Ezek:330,Dan:340,Hos:350,Joel:360,Amos:370,Obad:380,Jonah:390,Mic:400,Nah:410,Hab:420,Zeph:430,Hag:440,Zech:450,Mal:460,Matt:470,Mark:480,Luke:490,John:500,Acts:510,Rom:520,'1Cor':530,'2Cor':540,Gal:550,Eph:560,Phil:570,Col:580,'1Thess':590,'2Thess':600,'1Tim':610,'2Tim':620,Titus:630,Phlm:640,Heb:650,Jas:660,'1Pet':670,'2Pet':680,'1John':690,'2John':700,'3John':710,Jude:720,Rev:730,Tob:170,Jdt:180,Wis:270,Sir:280,Bar:320,EpJer:315,'1Macc':462,'2Macc':464,'3Macc':466,'1Esd':165,'2Esd':468,PrMan:790};
+const USFM = {GEN:10,EXO:20,LEV:30,NUM:40,DEU:50,JOS:60,JDG:70,RUT:80,'1SA':90,'2SA':100,'1KI':110,'2KI':120,'1CH':130,'2CH':140,EZR:150,NEH:160,EST:190,JOB:220,PSA:230,PRO:240,ECC:250,SNG:260,ISA:290,JER:300,LAM:310,EZK:330,DAN:340,HOS:350,JOL:360,AMO:370,OBA:380,JON:390,MIC:400,NAM:410,HAB:420,ZEP:430,HAG:440,ZEC:450,MAL:460,MAT:470,MRK:480,LUK:490,JHN:500,ACT:510,ROM:520,'1CO':530,'2CO':540,GAL:550,EPH:560,PHP:570,COL:580,'1TH':590,'2TH':600,'1TI':610,'2TI':620,TIT:630,PHM:640,HEB:650,JAS:660,'1PE':670,'2PE':680,'1JN':690,'2JN':700,'3JN':710,JUD:720,REV:730,TOB:170,JDT:180,WIS:270,SIR:280,BAR:320,'1MA':462,'2MA':464,'3MA':466,'1ES':165,'2ES':468,MAN:790};
+const isNT = b => b >= 470 && b <= 730;
+const bkName = (b, mod) => mod?.books?.get(b)?.[1] || BK.get(b)?.[2] || ('Книга ' + b);
+const bkShort = (b, mod) => mod?.books?.get(b)?.[0] || BK.get(b)?.[1] || String(b);
+const refStr = (b, c, v, v2) => `${bkShort(b)} ${c}${v ? ':' + v : ''}${v2 && v2 !== v ? '–' + v2 : ''}`;
+
+/* ---------------- хранилище ---------------- */
+const idb = (() => {
+  let p;
+  const open = () => p ||= new Promise((res, rej) => {const r = indexedDB.open('slovo', 1); r.onupgradeneeded = () => {const d = r.result; d.createObjectStore('mods'); d.createObjectStore('kv')}; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error)});
+  const tx = async (st, mode, fn) => {const d = await open(); return new Promise((res, rej) => {const t = d.transaction(st, mode); const s = t.objectStore(st); const r = fn(s); t.oncomplete = () => res(r?.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error)})};
+  const mem = {mods: new Map(), kv: new Map()};
+  let broken = false;
+  const safe = (real, fb) => async (...a) => {if (!broken) {try {return await real(...a)} catch (e) {broken = true; window.__idbBroken = true; p = null}} return fb(...a)};
+  return {
+    get: safe((st, k) => tx(st, 'readonly', s => s.get(k)), (st, k) => mem[st].get(k)),
+    set: safe((st, k, v) => tx(st, 'readwrite', s => s.put(v, k)), (st, k, v) => {mem[st].set(k, v)}),
+    del: safe((st, k) => tx(st, 'readwrite', s => s.delete(k)), (st, k) => {mem[st].delete(k)}),
+    keys: safe(st => tx(st, 'readonly', s => s.getAllKeys()), st => [...mem[st].keys()]),
+  };
+})();
+const LS = {get(k, d) {try {const v = localStorage.getItem('slovo.' + k); return v == null ? d : JSON.parse(v)} catch {return d}}, set(k, v) {try {localStorage.setItem('slovo.' + k, JSON.stringify(v))} catch {}}};
+
+const S = {
+  view: 'read', pos: LS.get('pos', {b: 500, c: 1}), main: LS.get('main', 'RST'), par: LS.get('par', []), sel: null,
+  tab: LS.get('tab', 'cm'), set: Object.assign({theme: 'mybible', fs: 22, lh: 1.5, font: 'Literata', vnl: true, showCh: true, showVn: true, showSh: true, showXr: true, ital: true, tapWord: true, dicAuto: true, col: {}, fav: ['strong', 'tapWord'], jred: true, bcol: false, strong: false, morph: false, gkey: '', gmodel: 'gemini-flash-latest', autoTr: false, cmOff: [], syncDir: 'both', layP: {mode: 'col', per: 2}, layL: {mode: 'row', per: 3}}, LS.get('set2', {})),
+  win: LS.get('win', null), dic: LS.get('dic', 'G26'), panel: null,
+  mods: new Map(), // id -> meta {id,type,name,lang,size,info,rtl}
+  notes: new Map(LS.get('notes', [])), user: null, ai: LS.get('ai', {}),
+};
+const saveSet = () => LS.set('set2', S.set);
+
+/* ---------------- SQLite ---------------- */
+let SQL;
+const sqlReady = (async () => {SQL = await initSqlJs({locateFile: f => 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/' + f})})();
+const DBS = new Map();
+async function db(id) {
+  if (DBS.has(id)) return DBS.get(id);
+  await sqlReady;
+  const bytes = await idb.get('mods', id);
+  if (!bytes) throw new Error('Модуль не найден: ' + id);
+  const d = new SQL.Database(new Uint8Array(bytes));
+  DBS.set(id, d);
+  return d;
+}
+function q(d, sql, p = []) {const st = d.prepare(sql); const out = []; try {st.bind(p); while (st.step()) out.push(st.getAsObject())} finally {st.free()} return out}
+const hasTable = (d, t) => q(d, "SELECT 1 FROM sqlite_master WHERE type='table' AND lower(name)=lower(?)", [t]).length > 0;
+const cols = (d, t) => q(d, `PRAGMA table_info("${t}")`).map(r => r.name.toLowerCase());
+
+/* ---------------- модули: определение типа и метаданные ---------------- */
+function inspect(d, fname) {
+  const info = {};
+  if (hasTable(d, 'info')) for (const r of q(d, 'SELECT * FROM info')) info[String(r.name).toLowerCase()] = r.value;
+  let type = null;
+  if (hasTable(d, 'verses')) type = 'bible';
+  else if (hasTable(d, 'commentaries')) type = 'commentary';
+  else if (hasTable(d, 'dictionary')) type = 'dictionary';
+  else if (hasTable(d, 'cross_references')) type = 'xref';
+  else if (hasTable(d, 'subheadings') || hasTable(d, 'stories')) type = 'sub';
+  if (!type && /\.(crossreferences)\./i.test(fname)) type = 'xref';
+  return {type, info};
+}
+const TYPE_RU = {bible: 'Библия', commentary: 'Комментарий', dictionary: 'Словарь', xref: 'Ссылки', sub: 'Подзаголовки'};
+
+async function loadMeta(id) {
+  const d = await db(id); const m = S.mods.get(id) || {id};
+  const {type, info} = inspect(d, m.file || id);
+  Object.assign(m, {type, info, name: m.name || info.description || id, lang: info.language || '', rtl: info.right_to_left === 'true'});
+  if (type === 'bible') {
+    m.books = new Map();
+    if (hasTable(d, 'books')) for (const r of q(d, 'SELECT * FROM books')) m.books.set(+r.book_number, [r.short_name || bkShort(+r.book_number), r.long_name || bkName(+r.book_number), r.book_color]);
+    m.present = q(d, 'SELECT DISTINCT book_number b FROM verses ORDER BY b').map(r => +r.b);
+    m.words = hasTable(d, 'words');
+    m.strong = info.strong_numbers === 'true' || m.words;
+  }
+  if (type === 'dictionary') m.strong = info.is_strong === 'true' || info.type === 'strong' || /strong/i.test(m.name) || q(d, "SELECT 1 FROM dictionary WHERE topic GLOB '[GH][0-9]*' LIMIT 1").length > 0;
+  S.mods.set(id, m);
+  return m;
+}
+function saveModList() {LS.set('mods', [...S.mods.values()].map(m => ({id: m.id, name: m.name, type: m.type, size: m.size, file: m.file, src: m.src})))}
+
+/* ---------------- импорт разных форматов ---------------- */
+function newMB(info) {
+  const d = new SQL.Database();
+  d.run('CREATE TABLE info (name TEXT, value TEXT)');
+  for (const [k, v] of Object.entries(info)) d.run('INSERT INTO info VALUES (?,?)', [k, String(v)]);
+  return d;
+}
+function mbBible(d, rows, present) {
+  d.run('CREATE TABLE verses (book_number INTEGER, chapter INTEGER, verse INTEGER, text TEXT)');
+  d.run('BEGIN'); const st = d.prepare('INSERT INTO verses VALUES (?,?,?,?)');
+  for (const r of rows) st.run(r); st.free(); d.run('COMMIT');
+  d.run('CREATE INDEX verses_index ON verses (book_number, chapter, verse)');
+  d.run('CREATE TABLE books (book_color TEXT, book_number NUMERIC, short_name TEXT, long_name TEXT)');
+  for (const b of [...new Set(rows.map(r => r[0]))]) d.run('INSERT INTO books VALUES (?,?,?,?)', ['', b, bkShort(b), (present && present[b]) || bkName(b)]);
+}
+const rtfText = s => String(s || '').replace(/\\par[d]?/g, '\n').replace(/\{\\\*[^}]*\}/g, '').replace(/\\'([0-9a-f]{2})/gi, (m, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\u(-?\d+)\??/g, (m, n) => String.fromCharCode((+n + 65536) % 65536)).replace(/\\[a-z]+-?\d* ?/gi, '').replace(/[{}]/g, '').trim();
+const isRtf = s => /^\s*\{?\\rtf|\\[a-z]+\d* /.test(String(s || ''));
+
+function fromESword(src, fname) {
+  const ext = fname.toLowerCase().split('.').pop();
+  const det = hasTable(src, 'Details') ? q(src, 'SELECT * FROM Details')[0] || {} : {};
+  const title = det.Title || det.Abbreviation || fname.replace(/\.[^.]+$/, '');
+  const info = {description: title, language: '', detailed_info: rtfText(det.Description || '')};
+  if (hasTable(src, 'Bible')) {
+    const rows = q(src, 'SELECT Book,Chapter,Verse,Scripture FROM Bible').map(r => [ESW[r.Book - 1] || r.Book * 10, r.Chapter, r.Verse, eswText(r.Scripture)]);
+    const d = newMB(info); mbBible(d, rows); return {d, type: 'bible', name: title};
+  }
+  if (hasTable(src, 'VerseCommentary') || hasTable(src, 'BookCommentary') || hasTable(src, 'ChapterCommentary')) {
+    const d = newMB(info);
+    d.run('CREATE TABLE commentaries (book_number NUMERIC, chapter_number_from NUMERIC, verse_number_from NUMERIC, chapter_number_to NUMERIC, verse_number_to NUMERIC, marker TEXT, text TEXT)');
+    const ins = d.prepare('INSERT INTO commentaries VALUES (?,?,?,?,?,?,?)');
+    if (hasTable(src, 'VerseCommentary')) for (const r of q(src, 'SELECT * FROM VerseCommentary')) ins.run([ESW[r.Book - 1], r.ChapterBegin, r.VerseBegin, r.ChapterEnd || r.ChapterBegin, r.VerseEnd || r.VerseBegin, '', eswHtml(r.Comments)]);
+    if (hasTable(src, 'ChapterCommentary')) for (const r of q(src, 'SELECT * FROM ChapterCommentary')) ins.run([ESW[r.Book - 1], r.Chapter, 0, r.Chapter, 0, '', eswHtml(r.Comments)]);
+    if (hasTable(src, 'BookCommentary')) for (const r of q(src, 'SELECT * FROM BookCommentary')) ins.run([ESW[r.Book - 1], 0, 0, 0, 0, '', eswHtml(r.Comments)]);
+    ins.free(); d.run('CREATE INDEX ci ON commentaries (book_number, chapter_number_from)');
+    return {d, type: 'commentary', name: title};
+  }
+  if (hasTable(src, 'Dictionary')) {
+    const d = newMB(info); d.run('CREATE TABLE dictionary (topic TEXT, definition TEXT)');
+    const ins = d.prepare('INSERT INTO dictionary VALUES (?,?)');
+    for (const r of q(src, 'SELECT Topic,Definition FROM Dictionary')) ins.run([r.Topic, eswHtml(r.Definition)]);
+    ins.free(); d.run('CREATE INDEX di ON dictionary (topic)');
+    return {d, type: 'dictionary', name: title};
+  }
+  throw new Error('Не понял содержимое e-Sword файла .' + ext);
+}
+function eswText(s) {s = String(s || ''); if (isRtf(s)) s = rtfText(s.replace(/\\cf15\s*([^\\}]*)/g, '<J>$1</J>')); return s.replace(/<num>([GH]?)(\d+)<\/num>/gi, '<S>$2</S>').trim()}
+function eswHtml(s) {s = String(s || ''); if (isRtf(s)) return esc(rtfText(s)).replace(/\n/g, '<br>'); return s}
+
+function fromXml(text, fname) {
+  const x = new DOMParser().parseFromString(text, 'application/xml');
+  if (x.querySelector('parsererror')) throw new Error('Файл XML повреждён');
+  const root = x.documentElement.nodeName.toLowerCase();
+  const rows = [];
+  if (root === 'xmlbible') { // Zefania
+    const title = x.querySelector('INFORMATION title, information title')?.textContent || fname;
+    for (const b of x.getElementsByTagName('BIBLEBOOK')) {
+      const n = ESW[+b.getAttribute('bnumber') - 1]; if (!n) continue;
+      for (const c of b.getElementsByTagName('CHAPTER')) for (const v of c.getElementsByTagName('VERS'))
+        rows.push([n, +c.getAttribute('cnumber'), +v.getAttribute('vnumber'), zefVerse(v)]);
+    }
+    const d = newMB({description: title, language: x.querySelector('language')?.textContent || ''}); mbBible(d, rows); return {d, type: 'bible', name: title};
+  }
+  if (root === 'osis') {
+    const title = x.querySelector('work title')?.textContent || fname;
+    for (const v of x.querySelectorAll('verse[osisID]')) {
+      const [bk, c, vv] = v.getAttribute('osisID').split(' ')[0].split('.'); const n = OSIS[bk]; if (!n) continue;
+      rows.push([n, +c, +vv, osisVerse(v)]);
+    }
+    if (!rows.length) { // milestone verses (sID/eID)
+      const walker = x.createTreeWalker(x.documentElement, NodeFilter.SHOW_ALL); let cur = null, buf = '';
+      const flush = () => {if (cur) {const [bk, c, vv] = cur.split('.'); if (OSIS[bk]) rows.push([OSIS[bk], +c, +vv, buf.trim().replace(/\s+/g, ' ')])} buf = ''};
+      for (let n = walker.currentNode; n; n = walker.nextNode()) {
+        if (n.nodeType === 1 && n.nodeName === 'verse') {if (n.getAttribute('sID')) {flush(); cur = n.getAttribute('osisID')} else if (n.getAttribute('eID')) {flush(); cur = null}}
+        else if (n.nodeType === 3 && cur && !n.parentNode.closest?.('note')) buf += n.nodeValue;
+      }
+    }
+    const d = newMB({description: title}); mbBible(d, rows); return {d, type: 'bible', name: title};
+  }
+  throw new Error('Неизвестный XML: ' + root);
+}
+function zefVerse(v) {let s = ''; for (const n of v.childNodes) {if (n.nodeType === 3) s += esc(n.nodeValue); else if (n.nodeName === 'gr') s += esc(n.textContent) + (n.getAttribute('str') ? `<S>${n.getAttribute('str')}</S>` : ''); else if (n.nodeName === 'STYLE' && /red/i.test(n.getAttribute('css') || n.getAttribute('fs') || '')) s += `<J>${esc(n.textContent)}</J>`; else if (n.nodeName !== 'NOTE') s += esc(n.textContent)} return s.trim()}
+function osisVerse(v) {let s = ''; const walk = el => {for (const n of el.childNodes) {if (n.nodeType === 3) s += esc(n.nodeValue); else if (n.nodeName === 'note') continue; else if (n.nodeName === 'w') {s += esc(n.textContent); const l = (n.getAttribute('lemma') || '').match(/strong:[GH]?0*(\d+)/); if (l) s += `<S>${l[1]}</S>`} else if (n.nodeName === 'q' && n.getAttribute('who') === 'Jesus') {s += '<J>'; walk(n); s += '</J>'} else walk(n)}}; walk(v); return s.trim().replace(/\s+/g, ' ')}
+
+function fromUsfm(text, fname) {
+  const rows = []; let b = 0, c = 0, title = fname;
+  for (const part of text.split(/\\(?=(?:id|c|v|h|toc1|mt1?)\s)/)) {
+    const m = part.match(/^(id|c|v|h|toc1|mt1?)\s+(\S+)\s*([\s\S]*)$/); if (!m) continue;
+    if (m[1] === 'id') b = USFM[m[2].toUpperCase()] || 0;
+    else if (m[1] === 'h' || m[1] === 'toc1') title = title;
+    else if (m[1] === 'c') c = +m[2];
+    else if (m[1] === 'v' && b) rows.push([b, c, parseInt(m[2]), esc(m[3].replace(/\\f .*?\\f\*/g, '').replace(/\\x .*?\\x\*/g, '').replace(/\\w ([^|\\]+)\|[^\\]*\\w\*/g, '$1').replace(/\\[a-z0-9]+\*?/g, '').replace(/\s+/g, ' ').trim())]);
+  }
+  const d = newMB({description: fname.replace(/\.[^.]+$/, '')}); mbBible(d, rows); return {d, type: 'bible', name: fname.replace(/\.[^.]+$/, '')};
+}
+
+async function fromBibleQuote(zip, files) {
+  const iniName = Object.keys(files).find(n => /bibleqt\.ini$/i.test(n));
+  const dir = iniName.replace(/[^/]*$/, '');
+  const raw = await zip.file(iniName).async('uint8array');
+  const dec = buf => {try {return new TextDecoder('utf-8', {fatal: true}).decode(buf)} catch {return new TextDecoder('windows-1251').decode(buf)}};
+  const ini = dec(raw);
+  const val = k => (ini.match(new RegExp('^\\s*' + k + '\\s*=\\s*(.*)$', 'mi')) || [])[1]?.trim();
+  const title = val('BibleName') || 'BibleQuote';
+  const verseSign = val('VerseSign') || '<p>', chapSign = val('ChapterSign') || '<h4>';
+  const books = []; let cur = null;
+  for (const line of ini.split(/\r?\n/)) {const m = line.match(/^\s*(PathName|FullName|ShortName|ChapterQty)\s*=\s*(.*)$/i); if (!m) continue; const k = m[1].toLowerCase(); if (k === 'pathname') books.push(cur = {path: m[2].trim()}); else if (cur) cur[k] = m[2].trim()}
+  const rows = []; const names = {};
+  const ot = val('OldTestament') !== 'N', nt = val('NewTestament') !== 'N';
+  const order = [...(ot ? ESW.slice(0, 39) : []), ...(nt ? [470,480,490,500,510,660,670,680,690,700,710,720,520,530,540,550,560,570,580,590,600,610,620,630,640,650,730] : [])];
+  for (let i = 0; i < books.length; i++) {
+    const bk = books[i]; const fn = Object.keys(files).find(n => n.toLowerCase() === (dir + bk.path).toLowerCase()); if (!fn) continue;
+    const n = guessBook(bk.fullname, bk.shortname) || order[i] || 1000 + i; names[n] = bk.fullname;
+    const html = dec(await zip.file(fn).async('uint8array'));
+    const chs = html.split(new RegExp(chapSign.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')).slice(1);
+    chs.forEach((ch, ci) => {
+      const vs = ch.split(new RegExp(verseSign.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')).slice(1);
+      vs.forEach((v, vi) => {const t = v.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/^\s*\d+\s*/, '').replace(/\s+/g, ' ').trim(); if (t) rows.push([n, ci + 1, vi + 1, esc(t).replace(/(\d+)(?=\s|$)/g, (m) => val('StrongNumbers') === 'Y' ? `<S>${m}</S>` : m)])});
+    });
+  }
+  const d = newMB({description: title, strong_numbers: val('StrongNumbers') === 'Y' ? 'true' : 'false'}); mbBible(d, rows, names); return {d, type: 'bible', name: title};
+}
+function guessBook(full, short) {
+  const s = (full + ' ' + short).toLowerCase();
+  for (const b of BOOKS) {const nm = b[2].toLowerCase(); if (s.includes(nm) || (short || '').toLowerCase().split(/\s+/).includes(b[1].toLowerCase())) return b[0]}
+  return 0;
+}
+
+function modIdFrom(fname) {
+  let n = fname.split('/').pop().replace(/\.(sqlite3|sqlite|db|bblx|cmtx|dctx|bbli|xml|osis|usfm|sfm|zip|gz)$/gi, '').replace(/\.(commentaries|dictionary|crossreferences|subheadings|crossreferences)$/i, '');
+  let id = n.replace(/[^\p{L}\p{N}_+-]/gu, '_').slice(0, 40) || 'mod';
+  const kind = /\.commentaries\./i.test(fname) ? '.cm' : /\.dictionary\./i.test(fname) ? '.dic' : /\.crossreferences\./i.test(fname) ? '.xr' : /\.subheadings\./i.test(fname) ? '.sh' : /\.cmtx$/i.test(fname) ? '.cm' : /\.dctx$/i.test(fname) ? '.dic' : '';
+  return id + kind;
+}
+async function importFile(name, buf, src = 'file') {
+  await sqlReady;
+  let u8 = new Uint8Array(buf);
+  if (u8[0] === 0x1f && u8[1] === 0x8b) {u8 = new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); name = name.replace(/\.gz$/i, '')}
+  const head = new TextDecoder().decode(u8.slice(0, 16));
+  const out = [];
+  if (u8[0] === 0x50 && u8[1] === 0x4b) { // zip
+    const zip = await JSZip.loadAsync(u8); const files = zip.files;
+    if (Object.keys(files).some(n => /bibleqt\.ini$/i.test(n))) {const r = await fromBibleQuote(zip, files); out.push(await storeConverted(r, modIdFrom(name)))}
+    else for (const n of Object.keys(files)) {if (files[n].dir || /(^|\/)\.|__MACOSX/.test(n)) continue; try {out.push(...await importFile(n, await files[n].async('uint8array'), src))} catch (e) {console.warn(n, e)}}
+    return out;
+  }
+  if (head.startsWith('SQLite format 3')) {
+    const d = new SQL.Database(u8);
+    const {type} = inspect(d, name);
+    if (type) {
+      const id = modIdFrom(name) + (type === 'commentary' && !/\.cm$/.test(modIdFrom(name)) ? '.cm' : type === 'dictionary' && !/\.dic$/.test(modIdFrom(name)) ? '.dic' : type === 'xref' && !/\.xr$/.test(modIdFrom(name)) ? '.xr' : type === 'sub' && !/\.sh$/.test(modIdFrom(name)) ? '.sh' : '');
+      d.close(); await storeRaw(id, u8, name, src); out.push(id); return out;
+    }
+    const r = fromESword(d, name); d.close(); out.push(await storeConverted(r, modIdFrom(name))); return out;
+  }
+  const text = new TextDecoder().decode(u8);
+  if (/^\s*(<\?xml|<XMLBIBLE|<osis)/i.test(text)) {out.push(await storeConverted(fromXml(text, name), modIdFrom(name))); return out}
+  if (/\\id\s+[A-Z0-9]{3}/.test(text)) {out.push(await storeConverted(fromUsfm(text, name), modIdFrom(name))); return out}
+  if (/\.(ini|txt|htm|html|css|jpg|png|gif)$/i.test(name)) return out;
+  throw new Error('Формат файла не распознан: ' + name);
+}
+async function storeConverted(r, id) {const bytes = r.d.export(); r.d.close(); await storeRaw(id, bytes, r.name, 'conv'); return id}
+async function storeRaw(id, u8, file, src) {
+  await idb.set('mods', id, u8.buffer.byteLength === u8.byteLength ? u8.buffer : u8.slice().buffer);
+  DBS.get(id)?.close(); DBS.delete(id);
+  S.mods.set(id, {id, size: u8.byteLength, file, src});
+  await loadMeta(id); saveModList();
+}
+async function removeMod(id) {DBS.get(id)?.close(); DBS.delete(id); await idb.del('mods', id); S.mods.delete(id); saveModList(); if (S.main === id) S.main = [...S.mods.values()].find(m => m.type === 'bible')?.id || ''; S.par = S.par.filter(p => p !== id); persist()}
+
+/* ---------------- встроенный каталог ---------------- */
+const CATALOG = [
+  {id: 'RST', file: 'RST.SQLite3.gz', name: 'Синодальный перевод', type: 'bible', mb: 2.5, auto: 1},
+  {id: 'KJV', file: 'KJV.SQLite3.gz', name: 'King James Version', type: 'bible', mb: 1.8, auto: 1},
+  {id: 'GNT', file: 'GNT.SQLite3.gz', name: 'Греческий НЗ со Стронгом и подстрочником', type: 'bible', mb: 5.5, auto: 1},
+  {id: 'WLC', file: 'WLC.SQLite3.gz', name: 'Еврейский ВЗ со Стронгом и подстрочником', type: 'bible', mb: 14.3},
+  {id: 'StrongG.dic', file: 'StrongG.dictionary.SQLite3.gz', name: 'Греческий лексикон Стронга', type: 'dictionary', mb: 1.7, auto: 1},
+  {id: 'StrongH.dic', file: 'StrongH.dictionary.SQLite3.gz', name: 'Еврейский лексикон Стронга', type: 'dictionary', mb: 1.0, auto: 1},
+  {id: 'TSK.xr', file: 'TSK.crossreferences.SQLite3.gz', name: 'Перекрёстные ссылки', type: 'xref', mb: 1.6, auto: 1},
+];
+const DL = {}; // id -> progress 0..1
+async function download(c) {
+  if (DL[c.id] != null) return; DL[c.id] = 0; render();
+  try {
+    let r = await fetch('modules/' + c.file + '.b64.txt'), b64 = r.ok;
+    if (!b64) {r = await fetch('modules/' + c.file); if (!r.ok) throw new Error('Ошибка загрузки ' + r.status)}
+    const total = +r.headers.get('content-length') || c.mb * 1048576 * (b64 ? 1.34 : 1); const rd = r.body.getReader(); const parts = []; let got = 0;
+    for (;;) {const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length; DL[c.id] = Math.min(got / total, .99); updBar(c.id)}
+    let gz = new Blob(parts);
+    if (b64) {const s = await gz.text(); const bin = atob(s.trim()); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); gz = new Blob([u])} const u8 = new Uint8Array(await new Response(gz.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    await storeRaw(c.id, u8, c.file.replace(/\.gz$/, ''), 'cat'); S.mods.get(c.id).name = c.name; saveModList();
+  } catch (e) {toast(e.message)} finally {delete DL[c.id]; render()}
+}
+function updBar(id) {const el = document.querySelector(`[data-bar="${id}"] i`); if (el) el.style.width = (DL[id] * 100).toFixed(1) + '%'}
+
+/* ---------------- разметка текста MyBible ---------------- */
+function verseHtml(t, rtl) {
+  t = String(t ?? '');
+  // убрать мусор, затем безопасно перевести теги
+  const out = []; const re = /<(\/?)([A-Za-z]+)([^>]*)>|([^<]+)/g; let m; const open = [];
+  while ((m = re.exec(t))) {
+    if (m[4] != null) {out.push(esc(m[4].replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"'))); continue}
+    const close = m[1] === '/', tag = m[2];
+    if (tag === 'S') {const end = t.indexOf('</S>', re.lastIndex); if (!close && end > -1) {const n = t.slice(re.lastIndex, end); re.lastIndex = end + 4; out.push(`<sup class="S" data-s="${esc(n.trim())}">${esc(n.trim())}</sup>`)} continue}
+    if (tag === 'm') {const end = t.indexOf('</m>', re.lastIndex); if (!close && end > -1) {const n = t.slice(re.lastIndex, end); re.lastIndex = end + 4; out.push(`<sup class="M">${esc(n)}</sup>`)} continue}
+    if (tag === 'f') {const end = t.indexOf('</f>', re.lastIndex); if (!close && end > -1) {const n = t.slice(re.lastIndex, end); re.lastIndex = end + 4; out.push(`<sup class="fn">${esc(n.replace(/[\[\]]/g, ''))}</sup>`)} continue}
+    if (tag === 'h') {const end = t.indexOf('</h>', re.lastIndex); if (!close && end > -1) {re.lastIndex = end + 4} continue}
+    const map = {J: 'span class="J"', n: 'span class="nt"', i: 'i', e: 'b', t: 'span', b: 'b', em: 'i', strong: 'b', font: 'span'};
+    if (tag === 'br' || tag === 'pb') {out.push(' '); continue}
+    if (!map[tag]) continue;
+    if (close) {if (open.includes(tag)) {out.push(`</${map[tag].split(' ')[0]}>`); open.splice(open.lastIndexOf(tag), 1)}} else {out.push(`<${map[tag]}>`); open.push(tag)}
+  }
+  while (open.length) out.push(`</${{J: 'span', n: 'span', i: 'i', e: 'b', t: 'span', b: 'b', em: 'i', strong: 'b', font: 'span'}[open.pop()]}>`);
+  return out.join('');
+}
+const plain = t => String(t ?? '').replace(/<S>.*?<\/S>|<m>.*?<\/m>|<f>.*?<\/f>|<h>.*?<\/h>|<n>.*?<\/n>/g, '').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+
+// безопасный HTML комментариев и словарей
+const ALLOW = new Set(['B', 'I', 'U', 'EM', 'STRONG', 'P', 'BR', 'HR', 'UL', 'OL', 'LI', 'SPAN', 'DIV', 'SUP', 'SUB', 'H1', 'H2', 'H3', 'H4', 'H5', 'BLOCKQUOTE', 'TABLE', 'TR', 'TD', 'TH', 'TBODY', 'THEAD', 'A', 'FONT', 'SMALL']);
+function safeHtml(h) {
+  const doc = new DOMParser().parseFromString('<div>' + String(h ?? '') + '</div>', 'text/html');
+  const walk = el => {for (const n of [...el.childNodes]) {
+    if (n.nodeType === 1) {
+      if (!ALLOW.has(n.nodeName)) {if (/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|IMG|LINK|META)$/.test(n.nodeName)) n.remove(); else {walk(n); n.replaceWith(...n.childNodes)} continue}
+      const href = n.nodeName === 'A' ? n.getAttribute('href') || '' : '';
+      for (const a of [...n.attributes]) n.removeAttribute(a.name);
+      if (href) {if (/^(B|S|C|T|https?):/i.test(href)) {n.setAttribute('data-href', href); if (/^https?:/i.test(href)) {n.setAttribute('href', href); n.setAttribute('target', '_blank'); n.setAttribute('rel', 'noopener')} else n.setAttribute('href', '#')}}
+      walk(n);
+    } else if (n.nodeType !== 3) n.remove();
+  }};
+  walk(doc.body.firstChild); return doc.body.firstChild.innerHTML;
+}
+
+/* ---------------- морфология ---------------- */
+const GM = {
+  pos: {N: 'сущ.', V: 'глагол', A: 'прил.', T: 'артикль', P: 'местоим.', R: 'относ. мест.', C: 'взаимн. мест.', D: 'указ. мест.', K: 'соотнос. мест.', I: 'вопрос. мест.', X: 'неопр. мест.', Q: 'соотнос. мест.', F: 'возвр. мест.', S: 'притяж. мест.', ADV: 'наречие', CONJ: 'союз', PREP: 'предлог', PRT: 'частица', INJ: 'междометие', COND: 'условн. частица', HEB: 'евр. слово', ARAM: 'арам. слово', ARAM: 'арам.'},
+  tense: {P: 'настоящее', I: 'имперфект', F: 'будущее', A: 'аорист', R: 'перфект', L: 'плюсквамперфект', '2A': 'аорист II', '2F': 'будущее II', '2R': 'перфект II', '2L': 'плюсквамперф. II'},
+  voice: {A: 'действ.', M: 'средн.', P: 'страд.', E: 'средн./страд.', D: 'средн. отлож.', O: 'страд. отлож.', N: 'средн./страд. отлож.'},
+  mood: {I: 'изъяв.', S: 'сослаг.', O: 'желат.', M: 'повел.', N: 'инфинитив', P: 'причастие'},
+  cas: {N: 'им.', G: 'род.', D: 'дат.', A: 'вин.', V: 'зват.'}, num: {S: 'ед.', P: 'мн.'}, gen: {M: 'м.р.', F: 'ж.р.', N: 'ср.р.'},
+};
+function morphGr(m) {
+  if (!m) return ''; const p = m.split('-'); const head = p[0];
+  if (GM.pos[head] && p.length === 1) return GM.pos[head];
+  if (head === 'V') {
+    const t = p[1] || ''; const mt = t.match(/^(2?[PIFARL])([AMPEDON])([ISOMNP])$/); let s = 'глагол';
+    if (mt) s += `, ${GM.tense[mt[1]] || mt[1]}, ${GM.voice[mt[2]] || ''} залог, ${GM.mood[mt[3]] || ''}`;
+    const r = p[2] || ''; const pm = r.match(/^([123])([SP])$/); if (pm) s += `, ${pm[1]} л., ${GM.num[pm[2]]} ч.`;
+    const cm = r.match(/^([NGDAV])([SP])([MFN])$/); if (cm) s += `, ${GM.cas[cm[1]]} п., ${GM.num[cm[2]]} ч., ${GM.gen[cm[3]]}`;
+    return s;
+  }
+  let s = GM.pos[head] || head; const r = p[1] || '';
+  const cm = r.match(/^([123]?)([NGDAV])([SP])([MFN]?)$/); if (cm) s += `${cm[1] ? ', ' + cm[1] + ' л.' : ''}, ${GM.cas[cm[2]]} п., ${GM.num[cm[3]]} ч.${cm[4] ? ', ' + GM.gen[cm[4]] : ''}`;
+  if (p.includes('P')) s += ', имя собств.'; if (p.includes('C')) s += ', сравн. ст.'; if (p.includes('S') && head === 'A') s += ', превосх. ст.';
+  return s;
+}
+const HP = {A: 'прил.', C: 'союз', D: 'наречие', N: 'сущ.', P: 'местоим.', R: 'предлог', S: 'суффикс', T: 'частица', V: 'глагол', Np: 'имя собств.', Td: 'артикль', To: 'указ. дополн.', Ti: 'вопрос.', Tn: 'отрицание'};
+const HSTEM = {q: 'Кал', N: 'Нифал', p: 'Пиэль', P: 'Пуал', h: 'Хифил', H: 'Хофал', t: 'Хитпаэль', o: 'Полел', O: 'Полал', r: 'Хитполел', m: 'Поэль', M: 'Поал', k: 'Палел', K: 'Пулал', Q: 'Кал пасс.', l: 'Пилпел', L: 'Полпал', f: 'Хитпалпел', D: 'Нитпаэль', j: 'Пиальал', i: 'Пилел', u: 'Хотпаал', c: 'Тифил', v: 'Хиштафел', w: 'Нитпаэль', y: 'Хитпаэль'};
+const HFORM = {p: 'перфект', q: 'перфект с вав', i: 'имперфект', w: 'имперфект с вав (вайиктол)', h: 'когортатив', j: 'юссив', v: 'повел.', r: 'причастие действ.', s: 'причастие страд.', a: 'инф. абсолютный', c: 'инф. конструкт'};
+function morphHe(m) {
+  if (!m) return ''; m = m.replace(/^[HA]/, ''); const lang = /^A/.test(m) ? 'арам. ' : '';
+  return m.split('/').map(seg => {
+    if (/^V/.test(seg)) {const st = HSTEM[seg[1]] || seg[1]; const fm = HFORM[seg[2]] || ''; const rest = seg.slice(3); const pm = rest.match(/^([123]?)([mfcb]?)([spd]?)/); return `глагол ${st}, ${fm}${pm && pm[0] ? ', ' + [pm[1] && pm[1] + ' л.', {m: 'м.р.', f: 'ж.р.', c: 'общ.р.'}[pm[2]], {s: 'ед.ч.', p: 'мн.ч.', d: 'двойств.'}[pm[3]]].filter(Boolean).join(' ') : ''}`}
+    const k = HP[seg.slice(0, 2)] || HP[seg[0]] || seg; const rest = seg.slice(seg.slice(0, 2) in HP ? 2 : 1);
+    const gm = rest.match(/^[a-z]?([mfcb])([spd])([ac])?/); return gm ? `${k} ${({m: 'м.р.', f: 'ж.р.', c: 'общ.р.', b: ''})[gm[1]]} ${({s: 'ед.ч.', p: 'мн.ч.', d: 'двойств.'})[gm[2]]}${gm[3] === 'c' ? ', сопряж.' : ''}` : k;
+  }).join(' + ').replace(/^/, lang);
+}
+const morph = (m, he) => he ? morphHe(m) : morphGr(m);
+
+/* ---------------- синхронизация (Firebase) ---------------- */
+let FB = null;
+async function fb() {
+  if (FB) return FB;
+  const V = '10.12.2', G = `https://www.gstatic.com/firebasejs/${V}/`;
+  const [a, au, f] = await Promise.all([import(G + 'firebase-app.js'), import(G + 'firebase-auth.js'), import(G + 'firebase-firestore.js')]);
+  const app = a.initializeApp(firebaseConfig, 'slovo');
+  const auth = au.getAuth(app); const fs = f.getFirestore(app);
+  FB = {au, f, auth, fs};
+  au.getRedirectResult(auth).catch(() => {});
+  au.onAuthStateChanged(auth, u => {S.user = u; startSync(); render()});
+  return FB;
+}
+let unsub = null;
+function startSync() {
+  unsub?.(); unsub = null; if (!S.user || !FB) {syncState('офлайн'); return}
+  const {f, fs} = FB; const col = f.collection(fs, 'users', S.user.uid, 'bible_notes');
+  syncState('синхронизация…');
+  unsub = f.onSnapshot(col, snap => {
+    let ch = false;
+    if (S.set.syncDir !== 'up') for (const d of snap.docs) {const r = d.data(); const loc = S.notes.get(d.id); if (!loc || (r.t || 0) > (loc.t || 0)) {S.notes.set(d.id, r); ch = true}}
+    const remote = new Set(snap.docs.map(d => d.id));
+    if (S.set.syncDir !== 'down') for (const [id, n] of S.notes) if (!remote.has(id) || (n.t || 0) > (snap.docs.find(d => d.id === id)?.data().t || 0)) push(id);
+    LS.set('notes', [...S.notes]); syncState('синхронизировано ' + new Date().toLocaleTimeString('ru', {hour: '2-digit', minute: '2-digit'})); if (ch) render();
+  }, e => syncState(e.code === 'permission-denied' ? 'нет доступа к базе' : 'ошибка синхронизации'));
+  // ключ Gemini из Gradinarian, если свой не задан
+  if (!S.set.gkey) f.getDoc(f.doc(fs, 'users', S.user.uid)).then(d => {const k = d.data()?.settings?.geminiKey; if (k) {S.set.gkey = k; S.set.gFrom = 'gradinarian'; saveSet(); render()}}).catch(() => {});
+}
+const pending = new Set(); let pushT;
+function push(id) {if (S.set.syncDir === 'down') return; pending.add(id); clearTimeout(pushT); pushT = setTimeout(async () => {if (!S.user || !FB) return; const {f, fs} = FB; for (const k of [...pending]) {pending.delete(k); const n = S.notes.get(k); try {await f.setDoc(f.doc(fs, 'users', S.user.uid, 'bible_notes', k), n)} catch (e) {syncState('ошибка сохранения')}}}, 600)}
+function syncState(t) {S.sync = t; const e = $('#sync'); if (e) e.textContent = t}
+async function signIn() {try {const {au, auth} = await fb(); const p = new au.GoogleAuthProvider(); p.setCustomParameters({prompt: 'select_account'}); try {await au.signInWithPopup(auth, p)} catch (e) {if (/popup-blocked|not-supported/.test(e.code)) await au.signInWithRedirect(auth, p); else if (!/popup-closed|cancelled/.test(e.code)) toast('Не получилось войти: ' + (e.code || e.message))}} catch (e) {toast('Нет связи с сервером входа')}}
+async function signOut() {const {au, auth} = await fb(); await au.signOut(auth)}
+
+const nkey = (b, c, v) => `${b}_${c}_${v}`;
+function setNote(b, c, v, patch) {const k = nkey(b, c, v); const n = Object.assign({b, c, v, text: '', color: 0, bm: false}, S.notes.get(k), patch, {t: Date.now()}); S.notes.set(k, n); LS.set('notes', [...S.notes]); push(k)}
+
+/* ---------------- Gemini ---------------- */
+async function gemini(prompt, system) {
+  if (!S.set.gkey) throw new Error('Нужен ключ Gemini: главное меню → ИИ (Gemini)');
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${S.set.gmodel || 'gemini-flash-latest'}:generateContent`, {method: 'POST', headers: {'content-type': 'application/json', 'x-goog-api-key': S.set.gkey},
+    body: JSON.stringify({systemInstruction: system ? {parts: [{text: system}]} : undefined, contents: [{role: 'user', parts: [{text: prompt}]}]})});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j?.error?.message || 'Gemini ответил ошибкой ' + r.status);
+  return (j.candidates?.[0]?.content?.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join('').trim();
+}
+const hash = s => {let h = 2166136261; for (let i = 0; i < s.length; i++) {h ^= s.charCodeAt(i); h = Math.imul(h, 16777619)} return (h >>> 0).toString(36) + s.length};
+async function translate(htmlText) {
+  const k = 'tr_' + hash(htmlText); const c = await idb.get('kv', k); if (c) return c;
+  const out = await gemini(htmlText, 'Ты переводчик богословской литературы. Переведи присланный текст библейского комментария или словарной статьи на русский язык. Сохрани HTML-разметку и все теги <a ...> без изменений, переводи только текст. Библейские книги называй по-русски (Быт, Исх, Мф, Ин, Рим…). Греческие и еврейские слова оставь как есть. Ответь только переводом, без пояснений и без ```.');
+  const clean = out.replace(/^```(?:html)?\s*|\s*```$/g, '');
+  await idb.set('kv', k, clean); return clean;
+}
+const md = s => esc(s).replace(/^### (.*)$/gm, '<b>$1</b>').replace(/^## (.*)$/gm, '<b>$1</b>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>').replace(/^\s*[-*] /gm, '• ').replace(/\n/g, '<br>');
+
+/* ---------------- чтение данных ---------------- */
+const bibles = () => [...S.mods.values()].filter(m => m.type === 'bible');
+const ofType = t => [...S.mods.values()].filter(m => m.type === t);
+async function chapter(id, b, c) {const d = await db(id); return q(d, 'SELECT verse, text FROM verses WHERE book_number=? AND chapter=? ORDER BY verse', [b, c])}
+async function chapters(id, b) {const d = await db(id); return q(d, 'SELECT MAX(chapter) n FROM verses WHERE book_number=?', [b])[0]?.n || 0}
+async function verseText(id, b, c, v, v2) {const d = await db(id); return q(d, 'SELECT verse,text FROM verses WHERE book_number=? AND chapter=? AND verse BETWEEN ? AND ? ORDER BY verse', [b, c, v, v2 || v])}
+async function subheads(b, c, mid = S.main) {
+  const res = {};
+  for (const m of [...ofType('sub'), S.mods.get(mid)].filter(Boolean)) {
+    const d = await db(m.id);
+    if (hasTable(d, 'subheadings')) for (const r of q(d, 'SELECT verse, subtitle t FROM subheadings WHERE book_number=? AND chapter=? ORDER BY order_if_several', [b, c])) (res[r.verse] ||= []).push(r.t);
+    else if (hasTable(d, 'stories')) for (const r of q(d, 'SELECT verse, title t FROM stories WHERE book_number=? AND chapter=? ORDER BY order_if_several', [b, c])) (res[r.verse] ||= []).push(r.t);
+    if (Object.keys(res).length) break;
+  }
+  return res;
+}
+async function comments(b, c, v) {
+  const out = [];
+  for (const m of ofType('commentary')) {
+    if (S.set.cmOff.includes(m.id)) continue;
+    const d = await db(m.id); let rows;
+    try {rows = q(d, 'SELECT * FROM commentaries WHERE book_number=? AND chapter_number_from<=? AND (CASE WHEN chapter_number_to>0 THEN chapter_number_to ELSE chapter_number_from END)>=? LIMIT 400', [b, c || 0, c || 0])} catch {continue}
+    const hit = rows.filter(r => {
+      const cf = +r.chapter_number_from, vf = +r.verse_number_from, ct = +r.chapter_number_to || cf, vt = +r.verse_number_to || (vf === 0 ? 999 : vf);
+      const a = cf * 1000 + vf, z = ct * 1000 + vt, x = c * 1000 + v; return x >= a && x <= z;
+    });
+    // если на сам стих ничего нет — показать вступление к главе
+    hit.sort((a, b) => (+b.verse_number_from === 0) - (+a.verse_number_from === 0) || a.verse_number_from - b.verse_number_from);
+    for (const r of hit) out.push({mod: m, r, label: +r.verse_number_from === 0 ? `к главе ${r.chapter_number_from}` : refStr(b, r.chapter_number_from, r.verse_number_from, (+r.chapter_number_to || r.chapter_number_from) === +r.chapter_number_from ? +r.verse_number_to : 0)});
+  }
+  return out;
+}
+async function xrefs(b, c, v) {
+  const out = [];
+  for (const m of ofType('xref')) {const d = await db(m.id); out.push(...q(d, 'SELECT * FROM cross_references WHERE book=? AND chapter=? AND verse=? ORDER BY votes DESC LIMIT 60', [b, c, v]))}
+  return out;
+}
+async function origWords(b, c, v) {
+  for (const m of bibles().filter(m => m.words && m.present.includes(b))) {const d = await db(m.id); const w = q(d, 'SELECT * FROM words WHERE book_number=? AND chapter=? AND verse=? ORDER BY pos', [b, c, v]); if (w.length) return {m, w}}
+  return null;
+}
+async function lexicon(code) {
+  code = String(code).toUpperCase().replace(/^([GH])0+/, '$1');
+  const out = [];
+  for (const m of ofType('dictionary')) {const d = await db(m.id); const r = q(d, 'SELECT * FROM dictionary WHERE topic=? OR topic=? LIMIT 1', [code, code.replace(/^([GH])(\d+)$/, (x, a, n) => a + n.padStart(4, '0'))]); if (r[0]) out.push({m, r: r[0]})}
+  return out;
+}
+async function concordance(code) {
+  code = String(code).toUpperCase().replace(/^([GH])0+/, '$1');
+  for (const m of bibles().filter(m => m.words)) {const d = await db(m.id); const r = q(d, 'SELECT book_number b,chapter c,verse v,word FROM words WHERE strong=? ORDER BY book_number,chapter,verse LIMIT 3000', [code]); if (r.length) return {m, r}}
+  return null;
+}
+
+
+/* поиск */
+const CACHE = new Map();
+const norm = s => s.toLowerCase().replace(/ё/g, 'е');
+async function searchRun(qs, id, scope) {
+  if (/^[GHgh]\d+$/.test(qs.trim())) {const r = await concordance(qs.trim()); return {strong: qs.trim().toUpperCase(), rows: r ? r.r : []}}
+  if (!CACHE.has(id)) {const d = await db(id); CACHE.set(id, q(d, 'SELECT book_number b, chapter c, verse v, text FROM verses').map(r => ({...r, p: plain(r.text), n: norm(plain(r.text))})))}
+  const words = norm(qs).split(/\s+/).filter(Boolean); if (!words.length) return {rows: []};
+  const rows = CACHE.get(id).filter(r => (scope === 'ot' ? !isNT(r.b) : scope === 'nt' ? isNT(r.b) : scope === 'bk' ? r.b === S.pos.b : true) && words.every(w => r.n.includes(w)));
+  return {rows, words};
+}
+/* ---------------- рабочая область: окна как в MyBible MP ---------------- */
+const WT = {bible: 'Библия', cm: 'Комментарии', dic: 'Словарь', nt: 'Заметки'};
+Object.assign(ICON, {more: '<circle cx="12" cy="5" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="19" r="1.7" fill="currentColor"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/>', check: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', star: '<path d="m12 3.5 2.6 5.5 6 .7-4.4 4.1 1.2 6-5.4-3-5.4 3 1.2-6L3.4 9.7l6-.7z"/>'});
+const WICON = {bible: 'book', cm: 'chat', dic: 'dict', nt: 'note'};
+Object.assign(ICON, {
+  book: '<path d="M4 5.5c2.7-1.2 5.3-1 8 .8 2.7-1.8 5.3-2 8-.8v13c-2.7-1.2-5.3-1-8 .8-2.7-1.8-5.3-2-8-.8z"/><path d="M12 6.3v13"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>', dict: '<path d="M6 3.5h11a1 1 0 0 1 1 1v15H7a2 2 0 0 1-2-2v-12a2 2 0 0 1 1-2z"/><path d="M5 17.5a2 2 0 0 1 2-2h11"/><path d="M9 8h6"/>',
+  note: '<path d="M6 3.5h9l4 4v13H6z"/><path d="M9 11h7M9 15h7"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', dots: '<circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>', mods: '<path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="m16 5 3.8-1 3 15.4-3.8 1z"/>', style: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.4 0 2-1 2-2s-1-1.7-1-2.7 1-1.8 2.2-1.8H18a2.5 2.5 0 0 0 2.5-2.5A8.5 8.5 0 0 0 12 3.5z"/><circle cx="8" cy="11" r="1"/><circle cx="11" cy="7.5" r="1"/><circle cx="15.5" cy="8" r="1"/>',
+  cloud: '<path d="M7 18h10a4 4 0 0 0 .6-8A6 6 0 0 0 6 9.5 4.3 4.3 0 0 0 7 18z"/>', grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
+  data: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/>', info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.5"/>', plus: '<path d="M12 5v14M5 12h14"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  il: '<path d="M4 6h5M4 10h4M13 6h7M13 10h5M4 15h5M4 19h4M13 15h7M13 19h5"/>', back: '<path d="M19 12H5M11 6l-6 6 6 6"/>', swap: '<path d="M7 7h12l-3-3M17 17H5l3 3"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+});
+const uid = () => Math.random().toString(36).slice(2, 8);
+function defWins() {
+  const bs = bibles(); const rst = bs.find(b => b.id === 'RST')?.id || bs[0]?.id || '';
+  if (innerWidth < 700) return [{id: uid(), t: 'bible', m: rst}];
+  return [{id: uid(), t: 'bible', m: rst}, {id: uid(), t: 'bible', m: bs.find(b => b.id === 'GNT')?.id || ''}, {id: uid(), t: 'cm'}, {id: uid(), t: 'dic'}].filter(w => w.t !== 'bible' || w.m);
+}
+const saveWin = () => LS.set('win', S.win);
+const portrait = () => innerHeight > innerWidth;
+const lay = () => portrait() ? S.set.layP : S.set.layL;
+const BGROUP = [[10, 50, 'Пятикнижие', '#b5651d'], [60, 190, 'Исторические', '#c08a2e'], [220, 260, 'Поэтические', '#5c8a3a'], [270, 280, 'Неканонические', '#8a8a8a'], [290, 340, 'Большие пророки', '#2f7d7a'], [350, 460, 'Малые пророки', '#3a6f9a'], [462, 468, 'Неканонические', '#8a8a8a'], [470, 500, 'Евангелия', '#b03a3a'], [510, 510, 'Деяния', '#c0567d'], [520, 650, 'Послания Павла', '#6a4fb0'], [660, 720, 'Соборные послания', '#3f55c0'], [730, 730, 'Откровение', '#7a2e7a'], [790, 790, 'Неканонические', '#8a8a8a'], [165, 180, 'Неканонические', '#8a8a8a'], [315, 320, 'Неканонические', '#8a8a8a']];
+const bgroup = b => BGROUP.find(g => b >= g[0] && b <= g[1] && !(b === 315 || b === 320 || b === 165 || b === 170 || b === 180) || (g[0] === b)) || [0, 0, '', '#888'];
+const bcolor = b => [165, 170, 180, 270, 280, 315, 320, 462, 464, 466, 468, 790].includes(b) ? '#8a8a8a' : (BGROUP.find(g => b >= g[0] && b <= g[1] && g[2] !== 'Неканонические') || [0, 0, '', '#888'])[3];
+
+/* ---------------- стили оформления ---------------- */
+const STYLES = [
+  {id: 'mybible', name: 'Пергамент', bg: '#f7f2cd', bg2: '#efe8b8', bg3: '#e6dfa6', ink: '#000000', ink2: '#3d3a2a', ink3: '#7a7656', line: '#d8d0a0', acc: '#b0832a', acc2: 'rgba(176,131,42,.25)', jesus: '#b3261e', panel: '#efe8b8', tb: '#3a3a3a'},
+  {id: 'mbdark', name: 'Чёрный MyBible', dark: 1, bg: '#000000', bg2: '#121212', bg3: '#222222', ink: '#e8e8e8', ink2: '#b0b0b0', ink3: '#7a7a7a', line: '#2a2a2a', acc: '#d4a84a', acc2: 'rgba(212,168,74,.28)', jesus: '#ff8a80', panel: '#101010', tb: '#262626'},
+  {id: 'light', name: 'Светлый', bg: '#ffffff', bg2: '#f4f5f8', bg3: '#e9ebf0', ink: '#1b1d22', ink2: '#5b606b', ink3: '#8b909a', line: '#e2e4e9', acc: '#2f54c9', acc2: '#e6ecfb', jesus: '#b3261e', panel: '#f7f8fa'},
+  {id: 'cloud', name: 'Облако', bg: '#f3f6fa', bg2: '#e7edf4', bg3: '#dbe3ed', ink: '#1d2733', ink2: '#56657a', ink3: '#8796a8', line: '#d9e1eb', acc: '#2a7ab8', acc2: '#dcebf6', jesus: '#c0392b', panel: '#ffffff'},
+  {id: 'sepia', name: 'Бумага', bg: '#f6efdf', bg2: '#ede3cc', bg3: '#e3d6b9', ink: '#3a2e20', ink2: '#6e5e48', ink3: '#9a8a72', line: '#ddd0b3', acc: '#8a5a1f', acc2: '#ecdcbd', jesus: '#a3301f', panel: '#fbf6ea'},
+  {id: 'mint', name: 'Мята', bg: '#f2f8f5', bg2: '#e3f0ea', bg3: '#d3e7dd', ink: '#17302a', ink2: '#4d6a61', ink3: '#83a097', line: '#d4e6dd', acc: '#16866a', acc2: '#d5efe5', jesus: '#b8372b', panel: '#fbfefc'},
+  {id: 'eink', name: 'Чернила', bg: '#ffffff', bg2: '#f0f0f0', bg3: '#e0e0e0', ink: '#000000', ink2: '#333333', ink3: '#666666', line: '#cccccc', acc: '#000000', acc2: '#e8e8e8', jesus: '#000000', panel: '#ffffff'},
+  {id: 'dark', name: 'Ночь', dark: 1, bg: '#14161b', bg2: '#1c1f26', bg3: '#262a33', ink: '#e4e6ea', ink2: '#a3a9b5', ink3: '#737a87', line: '#2c303a', acc: '#8ea8ff', acc2: '#252e4a', jesus: '#ff8a80', panel: '#191c22'},
+  {id: 'navy', name: 'Полночь', dark: 1, bg: '#0f1a2b', bg2: '#16233a', bg3: '#203050', ink: '#e3e9f3', ink2: '#9fb0c9', ink3: '#6f81a0', line: '#22324d', acc: '#f2c36b', acc2: '#2b3a58', jesus: '#ff9b8a', panel: '#13203a'},
+  {id: 'amoled', name: 'Чёрный', dark: 1, bg: '#000000', bg2: '#0e0e0e', bg3: '#1c1c1c', ink: '#d9d9d9', ink2: '#9a9a9a', ink3: '#6a6a6a', line: '#222222', acc: '#79b8ff', acc2: '#11243a', jesus: '#ff7b72', panel: '#080808'},
+];
+const FONTS = [['Literata', 'Literata'], ['PT Serif', 'PT Serif'], ['Noto Serif', 'Noto Serif'], ['Inter', 'Inter'], ['Georgia', 'Georgia']];
+function applyStyle() {
+  const st = STYLES.find(s => s.id === S.set.theme) || STYLES[0]; const r = document.documentElement.style;
+  for (const k of ['bg', 'bg2', 'bg3', 'ink', 'ink2', 'ink3', 'line', 'acc', 'acc2', 'jesus', 'panel']) r.setProperty('--' + k, st[k]);
+  r.setProperty('--fs', S.set.fs + 'px'); r.setProperty('--lh', S.set.lh); r.setProperty('--ff', `"${S.set.font}", Georgia, serif`);
+  r.setProperty('--tb', st.tb || (st.dark ? '#1c1c1c' : '#3a3a3a')); r.setProperty('--vn', st.acc); r.setProperty('--head', st.ink); r.setProperty('--nt', st.ink3);
+  const C = S.set.col || {}; for (const [k, v] of Object.entries({bg: 'bg', ink: 'ink', vn: 'vn', head: 'head', jesus: 'jesus', sel: 'acc2', nt: 'nt', tb: 'tb'})) if (C[k]) r.setProperty('--' + v, C[k]);
+  r.colorScheme = st.dark ? 'dark' : 'light'; document.documentElement.dataset.dark = st.dark ? 1 : '';
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', C.tb || st.tb || (st.dark ? '#1c1c1c' : '#3a3a3a'));
+}
+
+/* ---------------- рендер ---------------- */
+function render() {
+  if (S.seeding) return;
+  applyStyle();
+  if (!S.win || !S.win.length) {S.win = defWins(); saveWin()}
+  S.win = S.win.filter(w => w.t !== 'bible' || S.mods.get(w.m) || (w.m = bibles()[0]?.id));
+  S.main = S.win.find(w => w.t === 'bible')?.m || bibles()[0]?.id || '';
+  renderWs(); renderTb(); renderBar(); renderPanel();
+}
+
+/* ---------------- верхняя панель и меню-сетка как в MyBible ---------------- */
+const GRID = [['act:prev', 'Предыд. глава', 'left'], ['act:next', 'Следующ. глава', 'right'], ['panel:notes', 'Закладки', 'bm'], ['addwin:dic', 'Окно словаря', 'dict'], ['addwin:cm', 'Окно коммент.', 'chat'], ['addwin:bible', 'Окно Библии', 'book'], ['panel:search', 'Поиск', 'search'], ['panel:show', 'Показ...', 'check'], ['panel:rec', 'Диктофон', 'mic'], ['panel:mods', 'Модули', 'dl'], ['panel:settings', 'Настройки', 'gear'], ['panel:styles', 'Темы: стили и размеры', 'style'], ['panel:about', 'О программе', 'info']];
+function renderTb() {
+  const w0 = S.win.find(w => w.t === 'bible'); const m = S.mods.get(w0?.m); const {b, c} = S.pos; const sel = S.sel;
+  const nb = S.win.filter(w => w.t === 'bible').length;
+  $('#tb').innerHTML = `<button class="tbm" data-wmod="${w0?.id}">${esc(abbr(m))}${nb > 1 ? '+' : ''}</button><button class="tbg ${S.gm ? 'on' : ''}" data-act="gm" aria-label="Меню">=${R.on ? '<i class="rdot"></i>' : ''}</button><button class="tbr" data-act="books">${esc(bkShort(b, m))} ${c}${sel && sel.b === b && sel.c === c ? ':' + sel.v : ''}</button><button data-panel="search" aria-label="Поиск">${ic('search')}</button><button data-act="hback" aria-label="Назад" ${S.hist?.length ? '' : 'class="off"'}>${ic('back')}</button><button data-act="more" aria-label="Ещё">${ic('more')}</button>`;
+  const g = $('#gm'); g.className = S.gm ? '' : 'hid';
+  g.innerHTML = S.gm ? GRID.map(([a, l, i]) => { const [k, v] = a.split(':'); return `<button ${k === 'act' ? `data-act="${v}"` : k === 'panel' ? `data-panel="${v}"` : `data-addwin="${v}"`}>${ic(i)}<span>${l}</span></button>` }).join('') : '';
+}
+function renderWs() {
+  const ws = $('#ws'); const L = lay(); const n = S.win.length; ws.classList.toggle('multi', n > 1);
+  if (!bibles().length) {ws.style.cssText = ''; ws.innerHTML = `<div class="empty"><h2>Нет ни одной Библии</h2><p>Загрузите перевод из каталога или добавьте свои модули MyBible, e-Sword, Zefania, OSIS, BibleQuote.</p><p><button class="btn" data-panel="mods">Модули</button></p></div>`; return}
+  let cols, rows;
+  if (L.mode === 'row') {cols = Math.min(L.per, n); rows = Math.ceil(n / cols)} else {rows = Math.min(L.per, n); cols = Math.ceil(n / rows)}
+  ws.style.gridTemplateColumns = `repeat(${cols},minmax(0,1fr))`; ws.style.gridTemplateRows = `repeat(${rows},minmax(0,1fr))`; ws.style.gridAutoFlow = L.mode === 'row' ? 'row' : 'column';
+  const have = new Set([...ws.children].map(e => e.dataset.w));
+  if (S.win.map(w => w.id).join() !== [...ws.children].map(e => e.dataset.w).join()) {ws.innerHTML = S.win.map(w => `<section class="win" data-w="${w.id}"><header class="wh"></header><div class="wb"></div></section>`).join('')}
+  S.win.forEach((w, i) => renderWin(w, i));
+}
+async function renderWin(w, i) {
+  const el = document.querySelector(`.win[data-w="${w.id}"]`); if (!el) return;
+  const h = el.querySelector('.wh'), body = el.querySelector('.wb'); const {b, c} = S.pos; const sel = S.sel;
+  const menuBtn = i === 0 ? `<button class="hb" data-act="menu" title="Главное меню">${ic('menu')}</button>` : '';
+  const wbtn = `<button class="hb wtype" data-wmenu="${w.id}" title="Окно: ${WT[w.t]}">${ic(WICON[w.t])}</button>`;
+  if (w.t === 'bible') {
+    const m = S.mods.get(w.m);
+    h.innerHTML = `${menuBtn}${wbtn}<button class="hp" data-wmod="${w.id}" title="${esc(m?.name)}">${esc(abbr(m))}</button><button class="hp pos" data-act="books">${esc(bkShort(b, m))} ${c}${sel && sel.b === b && sel.c === c ? ':' + sel.v : ''}</button><span class="grow"></span>${m?.words ? `<button class="hb ${w.il ? 'on' : ''}" data-il="${w.id}" title="Подстрочный режим">${ic('il')}</button>` : ''}<button class="hb" data-act="prev" title="Предыдущая глава">${ic('left')}</button><button class="hb" data-act="next" title="Следующая глава">${ic('right')}</button>`;
+    await renderBible(w, body);
+  } else {
+    const ref = sel ? refStr(sel.b, sel.c, sel.v) : '';
+    h.innerHTML = `${menuBtn}${wbtn}<span class="ht">${WT[w.t]}${w.t === 'dic' ? ' · ' + esc(S.dic) : ref ? ' · ' + esc(ref) : ''}</span><span class="grow"></span><button class="hb" data-wclose="${w.id}" title="Закрыть окно">${ic('x')}</button>`;
+    if (w.t === 'cm') await renderCm(body); else if (w.t === 'dic') await renderDic(body); else renderNt(body);
+  }
+}
+const abbr = m => !m ? '—' : (m.id.replace(/\.(cm|dic|xr|sh)$/, '').length <= 7 ? m.id.replace(/\.(cm|dic|xr|sh)$/, '') : m.name.split(/\s+/).map(x => x[0]).join('').slice(0, 5).toUpperCase());
+
+async function renderBible(w, body) {
+  const {b, c} = S.pos; const m = S.mods.get(w.m); if (!m) {body.innerHTML = ''; return}
+  const key = `${w.m}|${b}|${c}|${w.il ? 1 : 0}|${S.set.strong}${S.set.morph}${S.set.vnl}${S.set.jred}${S.set.showCh}${S.set.showVn}${S.set.showSh}${S.set.showXr}${S.set.ital}${S.set.tapWord}${S.set.bcol}|${[...S.notes.values()].filter(n => n.b === b && n.c === c).map(n => n.t).join()}`;
+  const sameCh = body.dataset.ch === `${w.m}|${b}|${c}`;
+  if (body.dataset.key === key) {markSel(body); return}
+  if (!m.present.includes(b)) {body.dataset.key = key; body.dataset.ch = ''; body.innerHTML = `<p class="muted pad">В модуле «${esc(m.name)}» нет книги «${esc(bkName(b))}».</p>`; return}
+  const [rows, sh, n] = await Promise.all([chapter(w.m, b, c), subheads(b, c, w.m).catch(() => ({})), chapters(w.m, b)]);
+  let words = null;
+  if ((w.il || S.set.tapWord) && m.words) {const d = await db(w.m); words = {}; for (const r of q(d, 'SELECT verse,word,translit,strong,morph,gloss FROM words WHERE book_number=? AND chapter=? ORDER BY verse,pos', [b, c])) (words[r.verse] ||= []).push(r)}
+  let xc = {}; if (S.set.showXr) {try {for (const xm of ofType('xref')) {const d = await db(xm.id); for (const r of q(d, 'SELECT verse,COUNT(*) n FROM cross_references WHERE book=? AND chapter=? GROUP BY verse', [b, c])) xc[r.verse] = (xc[r.verse] || 0) + r.n}} catch {}}
+  const cls = `txt ${S.set.showVn ? '' : 'nonum'} ${S.set.ital ? '' : 'noital'} ${m.rtl ? 'he' : ''} ${S.set.strong ? '' : 'hideS'} ${S.set.morph ? '' : 'hideM'} ${S.set.vnl ? 'vnl' : ''} ${S.set.jred ? '' : 'nored'}`;
+  const vc = v => {const x = S.notes.get(nkey(b, c, v)); return `v${x?.text ? ' hasnote' : ''}${x?.bm ? ' bm' : ''}${x?.color ? ' hl' + x.color : ''}`};
+  const html = `<div class="${cls}">${S.set.showCh ? `<h3 class="ct" style="${S.set.bcol ? '--bc:' + bcolor(b) : ''}">${esc(bkName(b, m))} ${c}</h3>` : ''}`
+    + rows.map(r => `${S.set.showSh ? (sh[r.verse] || []).map(t => `<div class="sh">${esc(plain(t))}</div>`).join('') : ''}<span class="${vc(r.verse)}" data-v="${r.verse}"><span class="vn">${r.verse}</span>${words && words[r.verse] ? `<span class="il">${words[r.verse].map(x => `<span class="iw" data-strong="${esc(x.strong)}"><b>${esc(x.word)}</b><i>${esc(x.gloss)}</i><small>${esc(x.strong)} ${esc(x.morph)}</small></span>`).join('')}</span>` : words && words[r.verse] && S.set.tapWord ? words[r.verse].map(x => `<span class="tw" data-strong="${esc(x.strong)}">${esc(x.word)}${S.set.strong ? `<sup class="tws">${esc(x.strong)}</sup>` : ''}</span>`).join(' ') : verseHtml(r.text)}${xc[r.verse] ? ` <span class="xm" data-xr="${r.verse}">[⇅&#8201;${xc[r.verse]}]</span>` : ''}</span> `).join('')
+    + `</div><div class="chnav"><button data-act="prev">${ic('left')} Назад</button><span class="muted">${c} / ${n}</span><button data-act="next">Дальше ${ic('right')}</button></div>`;
+  const st = body.scrollTop; body.innerHTML = html; body.dataset.key = key;
+  if (sameCh) body.scrollTop = st; else if (S.scrollTo) body.querySelector(`[data-v="${S.scrollTo}"]`)?.scrollIntoView({block: 'center'}); else body.scrollTop = 0;
+  body.dataset.ch = `${w.m}|${b}|${c}`;
+  markSel(body);
+}
+function markSel(root = document) {root.querySelectorAll('.v.sel').forEach(e => e.classList.remove('sel')); if (S.sel && S.sel.b === S.pos.b && S.sel.c === S.pos.c) root.querySelectorAll(`.v[data-v="${S.sel.v}"]`).forEach(e => e.classList.add('sel'))}
+
+let cmSeq = 0;
+async function renderCm(body) {
+  const seq = ++cmSeq; const s = S.sel || {b: S.pos.b, c: S.pos.c, v: 1};
+  if (!ofType('commentary').length) {body.innerHTML = `<div class="pad muted">Модулей комментариев пока нет. Добавьте файлы MyBible <b>.commentaries.SQLite3</b> или e-Sword <b>.cmtx</b> в разделе «Модули».<p><button class="btn sec" data-panel="mods">Модули</button></p></div>`; return}
+  const cm = await comments(s.b, s.c, s.v); if (seq !== cmSeq) return; S._cm = cm;
+  body.innerHTML = `<div class="pad">${!S.sel ? '<p class="muted">Нажмите на стих, чтобы увидеть комментарии к нему.</p>' : ''}${cm.length ? cm.map((x, i) => cmCard(x, i)).join('') : S.sel ? '<p class="muted">На этот стих в установленных комментариях ничего нет.</p>' : ''}</div>`;
+  if (S.set.autoTr && S.set.gkey) body.querySelectorAll('[data-trc]').forEach(x => x.click());
+}
+function isEn(t) {const p = plain(t).slice(0, 300); return /[a-z]{4,}/i.test(p) && !/[а-яё]/i.test(p)}
+const cmCard = (x, i) => `<div class="cm"><div class="cm-h"><span>${esc(x.mod.name)}</span><span class="grow">${esc(x.label)}</span>${isEn(x.r.text) ? `<button class="chip" data-trc="${i}">${ic('tr')} Перевести</button>` : ''}</div><div class="cm-b">${safeHtml(x.r.text)}</div></div>`;
+
+let dicSeq = 0;
+async function renderDic(body) {
+  const seq = ++dicSeq; const s = S.sel;
+  const o = s ? await origWords(s.b, s.c, s.v) : null; const lx = await lexicon(S.dic); if (seq !== dicSeq) return; S._lx = lx;
+  const he = s && !isNT(s.b);
+  body.innerHTML = `<div class="pad">${o ? `<div class="ow ${he ? 'he' : ''}">${o.w.map(x => `<button class="owb ${x.strong === S.dic ? 'on' : ''}" data-dicset="${esc(x.strong)}"><b>${esc(x.word)}</b><i>${esc(x.gloss)}</i></button>`).join('')}</div>` : ''}
+    ${lx.length ? lx.map((x, i) => `<div class="cm"><div class="cm-h"><span>${esc(x.m.name)}</span><span class="grow"></span><button class="chip" data-trl="${i}">${ic('tr')} Перевести</button></div><div class="cm-b lx">${safeHtml(x.r.definition)}</div></div>`).join('') : `<p class="muted">Статьи ${esc(S.dic)} нет в установленных словарях.</p>`}
+    ${o ? o.w.filter(x => x.strong === S.dic).map(x => `<p class="morph"><b>${esc(x.word)}</b> — ${esc(morph(x.morph, he))} <span class="muted">${esc(x.morph)}</span></p>`).join('') : ''}
+    <button class="btn sec" data-conc="${esc(S.dic)}">${ic('search')} Все места употребления</button></div>`;
+}
+function renderNt(body) {
+  const s = S.sel; const n = s ? S.notes.get(nkey(s.b, s.c, s.v)) || {} : null;
+  const list = [...S.notes.values()].filter(x => x.text).sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 30);
+  body.innerHTML = `<div class="pad">${s ? `<textarea class="note" data-note placeholder="Заметка к ${esc(refStr(s.b, s.c, s.v))}…">${esc(n.text || '')}</textarea>` : '<p class="muted">Нажмите на стих, чтобы написать к нему заметку.</p>'}
+    <h4 class="sub">Последние заметки</h4>${list.map(x => `<div class="res" data-go="${x.b}:${x.c}:${x.v}"><b>${esc(refStr(x.b, x.c, x.v))}</b><div>${esc(x.text).slice(0, 200)}</div></div>`).join('') || '<p class="muted">Пока нет.</p>'}</div>`;
+  const ta = body.querySelector('[data-note]'); if (ta) {let t; ta.addEventListener('input', () => {clearTimeout(t); t = setTimeout(() => {setNote(s.b, s.c, s.v, {text: ta.value}); document.querySelectorAll(`.win .v[data-v="${s.v}"]`).forEach(e => e.classList.toggle('hasnote', !!ta.value))}, 400)})}
+}
+
+/* нижняя панель действий выделенного стиха */
+function renderBar() {
+  const bar = $('#bar'); const s = S.sel;
+  if (!s) {bar.classList.remove('open'); return}
+  const n = S.notes.get(nkey(s.b, s.c, s.v)) || {};
+  bar.innerHTML = `<div class="bar-in"><b class="bref">${esc(refStr(s.b, s.c, s.v))}</b>
+    <div class="dots">${[1, 2, 3, 4, 5].map(i => `<button class="dot hl${i} ${n.color === i ? 'on' : ''}" data-hl="${n.color === i ? 0 : i}" title="Подкраска ${i}"></button>`).join('')}</div>
+    <button class="ab ${n.bm ? 'on' : ''}" data-act="bm" title="Закладка">${ic('bm')}<span>Закладка</span></button>
+    <button class="ab" data-balloon="cm" title="Комментарии">${ic('chat')}<span>Коммент.</span></button>
+    <button class="ab" data-balloon="or" title="Оригинал">${ic('dict')}<span>Оригинал</span></button>
+    <button class="ab" data-balloon="xr" title="Ссылки">${ic('link')}<span>Ссылки</span></button>
+    <button class="ab" data-balloon="tr" title="Сравнить переводы">${ic('cols')}<span>Сравнить</span></button>
+    <button class="ab" data-balloon="nt" title="Заметка">${ic('note')}<span>Заметка</span></button>
+    <button class="ab" data-balloon="ai" title="Спросить ИИ">${ic('spark')}<span>ИИ</span></button>
+    <button class="ab" data-act="copyv" title="Копировать">${ic('copy')}<span>Копия</span></button>
+    <button class="hb" data-act="unsel" title="Снять выделение">${ic('x')}</button></div>`;
+  bar.classList.add('open');
+}
+
+/* выноски (balloon) */
+async function balloon(kind) {
+  const s = S.sel; if (!s) return; S.bk = kind; const {b, c, v} = s;
+  const title = {cm: 'Комментарии', or: 'Оригинал', xr: 'Перекрёстные ссылки', tr: 'Переводы', nt: 'Заметка', ai: 'ИИ (Gemini)'}[kind];
+  const el = openSheet(`${title} · ${refStr(b, c, v)}`, '<span class="spin"></span>'); const box = el.querySelector('.sbody'); let h = '';
+  if (kind === 'cm') {const cm = await comments(b, c, v); S._cm = cm; h = cm.length ? cm.map(cmCard).join('') : `<p class="muted">${ofType('commentary').length ? 'На этот стих комментариев нет.' : 'Комментариев пока нет: добавьте модули комментариев в разделе «Модули».'}</p>`}
+  else if (kind === 'or') {const o = await origWords(b, c, v); const he = !isNT(b); h = !o ? `<p class="muted">Нет текста оригинала для этой книги.</p>${he && !S.mods.has('WLC') ? '<button class="btn" data-dl="WLC">Загрузить еврейский ВЗ (14 МБ)</button>' : ''}` : `<div class="ilb ${he ? 'he' : ''}">${o.w.map(w => `<span class="iw" data-strong="${esc(w.strong)}"><b>${esc(w.word)}</b><i>${esc(w.gloss)}</i><small>${esc(w.strong)}</small></span>`).join('')}</div>` + o.w.map(w => `<div class="wd" data-strong="${esc(w.strong)}"><span class="w ${he ? 'he' : ''}">${esc(w.word)}</span><span class="s">${esc(w.strong)}</span><span class="g">${esc(w.lemma ? w.lemma + ' — ' : '')}${esc(w.gloss)}</span><span class="t">${esc(w.translit)}</span><span class="m">${esc(morph(w.morph, he))} <span class="muted">${esc(w.morph)}</span></span></div>`).join('')}
+  else if (kind === 'xr') {const xr = await xrefs(b, c, v); const rows = await Promise.all(xr.map(async x => ({x, t: (await verseText(S.main, x.book_to, x.chapter_to, x.verse_to_start, x.verse_to_end || x.verse_to_start).catch(() => [])).map(r => plain(r.text)).join(' ')}))); h = rows.map(({x, t}) => `<div class="xr" data-go="${x.book_to}:${x.chapter_to}:${x.verse_to_start}"><b>${esc(refStr(x.book_to, x.chapter_to, x.verse_to_start, x.verse_to_end))}</b><span>${esc(t.slice(0, 220))}${t.length > 220 ? '…' : ''}</span></div>`).join('') || '<p class="muted">Ссылок нет.</p>'}
+  else if (kind === 'tr') {const rows = await Promise.all(bibles().filter(m => m.present?.includes(b)).map(async m => ({m, t: (await verseText(m.id, b, c, v).catch(() => []))[0]?.text}))); h = rows.filter(r => r.t).map(r => `<div class="tr-r"><small>${esc(r.m.name)}</small><div class="${r.m.rtl ? 'he' : ''}">${verseHtml(r.t)}</div></div>`).join('')}
+  else if (kind === 'nt') {const n = S.notes.get(nkey(b, c, v)) || {}; h = `<textarea class="note" data-note2 placeholder="Мысли, наблюдения, план проповеди…">${esc(n.text || '')}</textarea><p class="muted">${S.user ? 'Сохраняется сама и синхронизируется.' : 'Сохраняется на этом устройстве. Для синхронизации: главное меню → Облачная синхронизация.'}</p>`}
+  else if (kind === 'ai') {h = aiHtml()}
+  if (S.bk !== kind || !box.isConnected) return;
+  box.innerHTML = h;
+  const ta = box.querySelector('[data-note2]'); if (ta) {let t; ta.focus(); ta.addEventListener('input', () => {clearTimeout(t); t = setTimeout(() => {setNote(b, c, v, {text: ta.value}); document.querySelectorAll(`.win .v[data-v="${v}"]`).forEach(e => e.classList.toggle('hasnote', !!ta.value))}, 400)})}
+  if (kind === 'cm' && S.set.autoTr && S.set.gkey) box.querySelectorAll('[data-trc]').forEach(x => x.click());
+}
+function aiHtml() {
+  const s = S.sel; const hist = S.ai[nkey(s.b, s.c, s.v)] || [];
+  return `<div class="ai" id="aiBox">${hist.map(m => m.r === 'u' ? `<div class="q">${esc(m.t)}</div>` : m.r === 'e' ? `<div class="err">${esc(m.t)}</div>` : `<div class="a">${md(m.t)}</div>`).join('') || `<p class="muted">ИИ видит этот стих в ваших переводах, контекст главы и слова оригинала со Стронгом.</p><div class="chips">${['Экзегетический разбор', 'Исторический контекст', 'Ключевые слова оригинала', 'Мысли для проповеди'].map(t => `<button class="chip" data-aiq="${t}">${t}</button>`).join('')}</div>`}</div>
+    <form class="ai-in" id="aiForm"><input id="aiIn" placeholder="${S.set.gkey ? 'Вопрос о стихе…' : 'Сначала добавьте ключ Gemini: меню → ИИ'}" autocomplete="off"><button class="btn" ${S.set.gkey ? '' : 'disabled'}>${ic('spark')}</button></form>`;
+}
+function openSheet(title, body, wide) {
+  closeSheet(); const o = document.createElement('div'); o.className = 'sheet-ov'; o.id = 'sheet';
+  o.innerHTML = `<div class="sheet ${wide ? 'wide' : ''}" role="dialog" aria-label="${esc(title)}"><div class="grip"></div><div class="sh-h"><h3>${esc(title)}</h3><button class="hb" data-act="sclose">${ic('x')}</button></div><div class="sbody">${body}</div></div>`;
+  o.addEventListener('click', e => {if (e.target === o) closeSheet()}); document.body.appendChild(o);
+  let y0 = null; o.querySelector('.sheet').addEventListener('touchstart', e => {if (e.target.closest('.grip,.sh-h')) y0 = e.touches[0].clientY}, {passive: true}); o.addEventListener('touchend', e => {if (y0 != null && e.changedTouches[0].clientY - y0 > 70) closeSheet(); y0 = null});
+  return o;
+}
+const closeSheet = () => {$('#sheet')?.remove(); S.bk = null};
+
+/* ---------------- экраны главного меню (панели) ---------------- */
+const MENU = [['mods', 'Модули', 'mods'], ['search', 'Поиск в Библии', 'search'], ['notes', 'Аннотации и заметки', 'note'], ['open', 'Открыть окно', 'plus'], ['layout', 'Расположение окон', 'grid'], ['styles', 'Стили оформления', 'style'], ['sync', 'Облачная синхронизация', 'cloud'], ['ai', 'ИИ (Gemini)', 'spark'], ['data', 'Экспорт и импорт данных', 'data'], ['about', 'О программе', 'info']];
+function renderPanel() {
+  const p = $('#panel');
+  if (!S.panel) {p.className = ''; p.innerHTML = ''; return}
+  if (S.panel === 'menu') {
+    p.className = 'drawer'; p.innerHTML = `<div class="dr"><div class="dr-h"><svg class="logo" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="var(--acc)"/><path d="M10 12c4-1.6 7.3-1 10 1.4 2.7-2.4 6-3 10-1.4v16c-4-1.6-7.3-1-10 1.4-2.7-2.4-6-3-10-1.4z" fill="var(--bg)"/></svg><div><b>Слово</b><span>${esc(S.user ? S.user.email : 'Библия для изучения')}</span></div></div>
+      ${MENU.map(([k, l, i]) => `<button class="mi" data-panel="${k}">${ic(i)}<span>${l}</span></button>`).join('')}
+      <div class="dr-f"><div class="seg">${STYLES.slice(0, 1).concat(STYLES.filter(s => s.id === 'sepia' || s.id === 'dark')).map(s => `<button class="${S.set.theme === s.id ? 'on' : ''}" data-theme-set="${s.id}">${s.name}</button>`).join('')}</div></div></div>`;
+    return;
+  }
+  p.className = 'screen';
+  const T = {rec: 'Диктофон', settings: 'Настройки', show: 'Показать', mods: 'Модули', search: 'Поиск в Библии', notes: 'Аннотации и заметки', open: 'Открыть окно', layout: 'Расположение окон', styles: 'Стили оформления', sync: 'Облачная синхронизация', ai: 'ИИ (Gemini)', data: 'Экспорт и импорт данных', about: 'О программе'};
+  p.innerHTML = `<div class="sc-h"><button class="hb" data-act="pback">${ic('back')}</button><h2>${T[S.panel]}</h2><span class="grow"></span><span id="sync" class="muted">${esc(S.sync || '')}</span></div><div class="sc-b" id="scb"></div>`;
+  const B = $('#scb');
+  ({rec: pRec, settings: pSettings, show: pShow, mods: pMods, search: pSearch, notes: pNotes, open: pOpen, layout: pLayout, styles: pStyles, sync: pSync, ai: pAi, data: pData, about: pAbout})[S.panel](B);
+}
+
+
+/* ---------------- диктофон для проповедей ---------------- */
+const R = {on: false, paused: false, chunks: [], t0: 0, acc: 0, mr: null, stream: null, timer: 0, lock: null};
+const recs = () => LS.get('recs', []);
+const fmtT = s => {s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ':' + String(m).padStart(2, '0') : String(m).padStart(2, '0')) + ':' + String(s % 60).padStart(2, '0')};
+const recSec = () => (R.acc + (R.on && !R.paused ? (Date.now() - R.t0) / 1000 : 0));
+function recItem(r) {
+  return `<div class="ritem" data-rid="${r.id}"><div class="rt"><b>${esc(r.title)}</b><span>${new Date(r.t).toLocaleString('ru-RU', {day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit'})} · ${fmtT(r.dur)} · ${fmtMB(r.size)}${r.ref ? ' · ' + esc(r.ref) : ''}</span></div><div class="rbt"><button data-rec="play:${r.id}">Слушать</button><button data-rec="dl:${r.id}">Скачать</button><button data-rec="ren:${r.id}">Имя</button><button data-rec="del:${r.id}">Удалить</button></div><div class="rpl"></div></div>`;
+}
+function pRec(B) {
+  const list = recs();
+  B.innerHTML = `<div class="rec"><div class="rbig"><div id="recT" class="${R.on ? 'on' : ''}">${fmtT(recSec())}</div>
+    <div class="rctl"><button class="rbtn ${R.on ? 'on' : ''}" data-rec="toggle" aria-label="${R.on ? 'Остановить и сохранить' : 'Начать запись'}">${R.on ? '<i class="sq"></i>' : '<i class="ci"></i>'}</button>${R.on ? `<button class="rps" data-rec="pause">${R.paused ? 'Продолжить' : 'Пауза'}</button>` : ''}</div>
+    <input id="recTitle" placeholder="Название, например «Проповедь: Ин 1»" autocomplete="off" value="${esc(R.title || '')}">
+    <p class="muted">${R.on ? (R.paused ? 'Пауза. Нажмите «Продолжить».' : 'Идёт запись. Экран можно не гасить: приложение просит телефон не засыпать.') : 'Нажмите красную кнопку. Запись сохранится на этом устройстве и привяжется к текущему месту чтения.'}</p></div>
+    <h4 class="shd">Записи (${list.length})</h4>${list.length ? list.map(recItem).join('') : '<p class="pad muted">Пока нет записей.</p>'}</div>`;
+  $('#recTitle')?.addEventListener('input', e => {R.title = e.target.value});
+  clearInterval(R.timer); if (R.on) R.timer = setInterval(() => {const el = $('#recT'); if (el) el.textContent = fmtT(recSec()); else clearInterval(R.timer)}, 500);
+}
+async function recStart() {
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {toast('Этот браузер не умеет записывать звук', 5000); return}
+  try {R.stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: true}})} catch (e) {toast('Нет доступа к микрофону. Разрешите его в настройках браузера. Внутри Claude он закрыт: откройте версию на GitHub Pages.', 7000); return}
+  const mime = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'].find(t => MediaRecorder.isTypeSupported?.(t)) || '';
+  R.mr = new MediaRecorder(R.stream, mime ? {mimeType: mime, audioBitsPerSecond: 64000} : {audioBitsPerSecond: 64000}); R.chunks = []; R.acc = 0; R.t0 = Date.now(); R.on = true; R.paused = false; R.ref = refStr(S.pos.b, S.pos.c, S.sel?.v);
+  R.mr.ondataavailable = e => {if (e.data.size) R.chunks.push(e.data)};
+  R.mr.onstop = recSave; R.mr.start(5000);
+  try {R.lock = await navigator.wakeLock?.request('screen')} catch {}
+  renderPanel(); renderTb();
+}
+async function recSave() {
+  const dur = recSec(); const mime = R.mr.mimeType || R.chunks[0]?.type || 'audio/webm'; const blob = new Blob(R.chunks, {type: mime});
+  R.stream?.getTracks().forEach(t => t.stop()); try {R.lock?.release()} catch {} clearInterval(R.timer);
+  const id = uid() + Date.now().toString(36); const d = new Date();
+  const title = (R.title || '').trim() || 'Проповедь ' + d.toLocaleDateString('ru-RU', {day: '2-digit', month: '2-digit'}) + ' ' + d.toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'});
+  await idb.set('kv', 'rec:' + id, blob);
+  LS.set('recs', [{id, title, t: Date.now(), dur, ref: R.ref, mime, size: blob.size}, ...recs()]);
+  Object.assign(R, {on: false, paused: false, chunks: [], acc: 0, title: '', mr: null, stream: null, lock: null});
+  toast('Запись сохранена'); if (S.panel === 'rec') renderPanel(); renderTb();
+}
+async function recAct(a) {
+  const [k, id] = a.split(':');
+  if (k === 'toggle') {if (R.on) {R.acc = recSec(); R.mr.stop()} else recStart(); return}
+  if (k === 'pause') {if (R.paused) {R.mr.resume(); R.t0 = Date.now(); R.paused = false} else {R.mr.pause(); R.acc = recSec(); R.paused = true} renderPanel(); return}
+  const r = recs().find(x => x.id === id); if (!r) return;
+  const blob = await idb.get('kv', 'rec:' + id); const ext = /mp4|aac/.test(r.mime) ? 'm4a' : /ogg/.test(r.mime) ? 'ogg' : 'webm';
+  if (k === 'play') {const box = document.querySelector(`[data-rid="${id}"] .rpl`); if (!blob) {toast('Файл записи не найден'); return} if (box.firstChild) {box.firstChild.pause(); box.innerHTML = ''; return} const au = document.createElement('audio'); au.controls = true; au.autoplay = true; au.src = URL.createObjectURL(blob); box.appendChild(au)}
+  if (k === 'dl') {if (!blob) {toast('Файл записи не найден'); return} const a2 = document.createElement('a'); a2.href = URL.createObjectURL(blob); a2.download = r.title.replace(/[^\p{L}\p{N} ._-]/gu, '') + '.' + ext; document.body.appendChild(a2); a2.click(); setTimeout(() => {URL.revokeObjectURL(a2.href); a2.remove()}, 4000)}
+  if (k === 'ren') {const n = prompt('Название записи', r.title); if (n && n.trim()) {LS.set('recs', recs().map(x => x.id === id ? {...x, title: n.trim()} : x)); renderPanel()}}
+  if (k === 'del') {if (confirm('Удалить запись «' + r.title + '» насовсем?')) {await idb.del('kv', 'rec:' + id); LS.set('recs', recs().filter(x => x.id !== id)); renderPanel()}}
+}
+/* ---------------- Настройки: гибкие, с поиском и звёздочками ---------------- */
+const COLS = [['bg', 'Цвет фона'], ['ink', 'Цвет текста'], ['vn', 'Цвет номеров стихов'], ['head', 'Цвет заголовков'], ['jesus', 'Цвет слов Иисуса'], ['sel', 'Цвет выделенного стиха'], ['nt', 'Цвет добавленных слов'], ['tb', 'Цвет верхней панели']];
+const SHOW = [['showCh', 'заголовок главы'], ['showVn', 'нумерацию стихов'], ['vnl', 'абзацы: каждый стих с новой строки'], ['showSh', 'подзаголовки'], ['jred', 'слова Иисуса цветом'], ['ital', 'добавленные слова курсивом'], ['strong', 'номера Стронга'], ['morph', 'морфологию (коды разбора)'], ['showXr', 'маркеры перекрёстных ссылок [⇅ N]'], ['bcol', 'цвета групп книг в заголовке']];
+const SETSEC = [
+  ['Шрифты и цвета', [{t: 'btn', id: 'th', l: 'Выбрать тему оформления', panel: 'styles'}, ...COLS.map(([k, l]) => ({t: 'color', id: 'c_' + k, k, l})), {t: 'btn', id: 'cr', l: 'Сбросить мои цвета', act: 'colreset'}, {t: 'font', id: 'ff', l: 'Шрифт текста'}, {t: 'range', id: 'fs', k: 'fs', min: 13, max: 38, step: 1, l: 'Размер текста'}, {t: 'range', id: 'lh', k: 'lh', min: 1.2, max: 2.2, step: .05, l: 'Межстрочный интервал'}]],
+  ['Показывать в окне Библии', SHOW.map(([k, l]) => ({t: 'check', id: k, k, l}))],
+  ['Слово → оригинал', [{t: 'check', id: 'tapWord', k: 'tapWord', l: 'касание слова греческого и еврейского текста открывает его в словаре'}, {t: 'check', id: 'dicAuto', k: 'dicAuto', l: 'открывать окно словаря автоматически'}]],
+  ['Окна и модули', [{t: 'btn', id: 'bl', l: 'Расположение окон', panel: 'layout'}, {t: 'btn', id: 'bo', l: 'Открыть окно', panel: 'open'}, {t: 'btn', id: 'bm', l: 'Модули: Библии, комментарии, словари', panel: 'mods'}]],
+  ['ИИ и синхронизация', [{t: 'btn', id: 'ba', l: 'Gemini: ключ, модель, перевод комментариев', panel: 'ai'}, {t: 'btn', id: 'bs', l: 'Облачная синхронизация заметок', panel: 'sync'}, {t: 'btn', id: 'bd', l: 'Экспорт и импорт данных', panel: 'data'}]],
+];
+const swatch = k => {const m = {bg: '--bg', ink: '--ink', vn: '--vn', head: '--head', jesus: '--jesus', sel: '--acc2', nt: '--nt', tb: '--tb'}[k]; const v = (S.set.col || {})[k] || getComputedStyle(document.documentElement).getPropertyValue(m).trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : (/^#[0-9a-f]{3}$/i.test(v) ? '#' + [...v.slice(1)].map(c => c + c).join('') : (k === 'sel' ? '#e6d9a0' : '#888888'))};
+const setRow = d => {
+  const star = `<button class="star ${S.set.fav?.includes(d.id) ? 'on' : ''}" data-fav="${d.id}" aria-label="В избранное">${ic('star')}</button>`;
+  if (d.t === 'check') return `<div class="srow" data-sid="${d.id}"><button class="cb ${S.set[d.k] ? 'on' : ''}" data-stg="${d.k}" role="checkbox" aria-checked="${!!S.set[d.k]}">${ic('check')}</button><span>${d.l}</span>${star}</div>`;
+  if (d.t === 'color') return `<div class="srow" data-sid="${d.id}"><input type="color" class="clr" data-col="${d.k}" value="${swatch(d.k)}"><span>${d.l}${(S.set.col || {})[d.k] ? ' <small>(свой)</small>' : ''}</span>${star}</div>`;
+  if (d.t === 'range') return `<div class="srow col" data-sid="${d.id}"><span>${d.l}: <b id="rv_${d.k}">${S.set[d.k]}</b></span><input type="range" data-rng="${d.k}" min="${d.min}" max="${d.max}" step="${d.step}" value="${S.set[d.k]}"></div>`;
+  if (d.t === 'font') return `<div class="srow col" data-sid="${d.id}"><span>${d.l}</span><div class="seg wrap">${FONTS.map(([f, l]) => `<button data-font="${f}" class="${S.set.font === f ? 'on' : ''}" style="font-family:'${f}'">${l}</button>`).join('')}</div></div>`;
+  return `<div class="srow" data-sid="${d.id}"><button class="sbtn" ${d.panel ? `data-panel="${d.panel}"` : `data-act="${d.act}"`}>${d.l}</button>${star}</div>`;
+};
+function pSettings(B, only) {
+  const all = SETSEC.flatMap(s => s[1]); const favs = (S.set.fav || []).map(id => all.find(d => d.id === id)).filter(Boolean);
+  const secs = (only ? SETSEC.filter(s => only.includes(s[0])) : SETSEC);
+  B.innerHTML = `<div class="sbar">${ic('more')}<b>${only ? 'Показывать' : 'Все настройки'}</b></div><div class="sfind"><input id="setq" type="search" placeholder="Поиск" autocomplete="off"></div><div class="sbody2">
+    ${!only && favs.length ? `<h4 class="shd">Избранные настройки</h4>${favs.map(setRow).join('')}` : ''}
+    ${secs.map(([n, ds]) => `<h4 class="shd">${n}</h4>${ds.map(setRow).join('')}`).join('')}</div>`;
+}
+const pShow = B => pSettings(B, ['Показывать в окне Библии']);
+function pOpen(B) {B.innerHTML = `<div class="lst">${Object.entries(WT).map(([t, l]) => `<button class="mi big" data-addwin="${t}">${ic(WICON[t])}<span><b>${l}</b><small>${{bible: 'Ещё один перевод рядом, синхронно', cm: 'Комментарии к выбранному стиху', dic: 'Лексикон Стронга и слова оригинала', nt: 'Заметка к выбранному стиху'}[t]}</small></span></button>`).join('')}</div>`}
+function pLayout(B) {
+  const L = lay(); const k = portrait() ? 'layP' : 'layL';
+  B.innerHTML = `<div class="lst"><p class="muted">Настройки для ${portrait() ? 'книжной' : 'альбомной'} ориентации экрана.</p>
+    <div class="row"><div class="grow"><b>Расположение</b></div><div class="seg"><button data-lay="${k}:mode:row" class="${L.mode === 'row' ? 'on' : ''}">Рядом</button><button data-lay="${k}:mode:col" class="${L.mode === 'col' ? 'on' : ''}">Друг под другом</button></div></div>
+    <div class="row"><div class="grow"><b>${L.mode === 'row' ? 'Окон в ряду' : 'Окон в столбце'}</b></div><div class="seg">${[1, 2, 3, 4].map(n => `<button data-lay="${k}:per:${n}" class="${L.per === n ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+    <h4 class="sub">Окна</h4>${S.win.map((w, i) => `<div class="row"><span class="wico">${ic(WICON[w.t])}</span><div class="grow"><b>${WT[w.t]}</b><span>${w.t === 'bible' ? esc(S.mods.get(w.m)?.name || '') : ''}</span></div><button class="hb" data-wup="${i}" ${i ? '' : 'disabled'} title="Поменять с предыдущим">${ic('up')}</button><button class="hb" data-wclose="${w.id}" title="Закрыть">${ic('trash')}</button></div>`).join('')}
+    <p><button class="btn sec" data-panel="open">${ic('plus')} Открыть окно</button> <button class="btn sec" data-act="wreset">Как было по умолчанию</button></p></div>`;
+}
+function pStyles(B) {
+  B.innerHTML = `<div class="lst"><div class="stg">${STYLES.map(s => `<button class="stc ${S.set.theme === s.id ? 'on' : ''}" data-theme-set="${s.id}" style="background:${s.bg};color:${s.ink};border-color:${S.set.theme === s.id ? s.acc : s.line}"><span class="stp" style="background:${s.panel};border-color:${s.line}"><i style="background:${s.acc}"></i><i style="background:${s.line}"></i></span><span class="stt" style="font-family:${S.set.font}"><sup style="color:${s.acc}">16</sup>Ибо так возлюбил Бог мир, <span style="color:${s.jesus}">что отдал Сына</span></span><b>${s.name}</b></button>`).join('')}</div>
+    <h4 class="sub">Текст Библии</h4>
+    <div class="row"><div class="grow"><b>Шрифт</b></div><div class="seg wrap">${FONTS.map(([f, l]) => `<button data-font="${f}" class="${S.set.font === f ? 'on' : ''}" style="font-family:'${f}'">${l}</button>`).join('')}</div></div>
+    <div class="row"><div class="grow"><b>Размер текста</b><span>${S.set.fs}px</span></div><div class="seg"><button data-fs="-1">A−</button><button data-fs="1">A+</button></div></div>
+    <div class="row"><div class="grow"><b>Межстрочный интервал</b><span>${S.set.lh}</span></div><div class="seg">${[1.45, 1.6, 1.75, 1.9].map(v => `<button data-lh="${v}" class="${S.set.lh === v ? 'on' : ''}">${v}</button>`).join('')}</div></div>
+    ${[['vnl', 'Каждый стих с новой строки', 'Как в MyBible: стихи столбиком'], ['jred', 'Слова Иисуса красным', ''], ['bcol', 'Цвета групп книг', 'Пятикнижие, Евангелия, Послания и т. д.'], ['strong', 'Номера Стронга в тексте', 'Если они есть в модуле'], ['morph', 'Морфология в тексте', 'Коды разбора после слов']].map(([k, l, d]) => `<div class="row"><div class="grow"><b>${l}</b>${d ? `<span>${d}</span>` : ''}</div><button class="sw ${S.set[k] ? 'on' : ''}" data-tg="${k}" role="switch" aria-checked="${!!S.set[k]}"><i></i></button></div>`).join('')}</div>`;
+}
+function pSync(B) {
+  const u = S.user; const inClaude = /claude\.ai|claudeusercontent/.test(location.host + document.referrer);
+  B.innerHTML = `<div class="lst">
+    <div class="row">${ic('user', 'width=22 height=22')}<div class="grow"><b>${u ? esc(u.displayName || u.email) : 'Не подключено'}</b><span>${u ? esc(u.email) + ' · ' + esc(S.sync || '') : 'Вход тем же Google, что и в Gradinarian. Синхронизируются заметки, закладки и подкраска.'}</span></div>${u ? '<button class="btn sec" data-act="out">Отключить</button>' : '<button class="btn" data-act="in">Подключить Google</button>'}</div>
+    <h4 class="sub">Направление синхронизации на этом устройстве</h4>
+    <div class="seg wrap">${[['both', 'Двусторонняя'], ['up', 'Только выгрузка'], ['down', 'Только загрузка']].map(([k, l]) => `<button data-sdir="${k}" class="${S.set.syncDir === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <p class="muted">Двусторонняя — изменения отправляются и принимаются. «Только выгрузка» экономит батарею: это устройство лишь отправляет. «Только загрузка» — лишь принимает.</p>
+    ${inClaude ? '<p class="warn">Внутри Claude вход в Google заблокирован. Синхронизация работает в установленной версии приложения.</p>' : ''}</div>`;
+}
+function pAi(B) {
+  B.innerHTML = `<div class="lst"><div class="row"><div class="grow"><b>Ключ Gemini API</b><span>${S.set.gFrom === 'gradinarian' && S.set.gkey ? 'Взят из Gradinarian. ' : ''}Бесплатный ключ: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> → Create API key.</span></div><input type="password" id="gkey" value="${esc(S.set.gkey)}" placeholder="AIza…" autocomplete="off"></div>
+    <div class="row"><div class="grow"><b>Модель</b></div><div class="seg">${[['gemini-flash-latest', 'Flash'], ['gemini-flash-lite-latest', 'Lite'], ['gemini-pro-latest', 'Pro']].map(([k, l]) => `<button data-gm="${k}" class="${S.set.gmodel === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+    <div class="row"><div class="grow"><b>Сразу переводить английские комментарии</b><span>Перевод сохраняется, второй раз лимит не тратится</span></div><button class="sw ${S.set.autoTr ? 'on' : ''}" data-tg="autoTr"><i></i></button></div></div>`;
+  $('#gkey').addEventListener('change', e => {S.set.gkey = e.target.value.trim(); S.set.gFrom = ''; saveSet(); toast('Ключ сохранён')});
+}
+function pData(B) {
+  B.innerHTML = `<div class="lst"><p class="muted">Заметки, закладки, подкраска, окна и настройки одним файлом. Модули не входят: их можно добавить заново из файлов.</p>
+    <p><button class="btn" data-act="exp">${ic('data')} Экспорт данных</button> <label class="btn sec">Импорт данных<input type="file" id="impData" accept=".json" hidden></label></p><div id="expOut"></div></div>`;
+  $('#impData').addEventListener('change', async e => {try {const j = JSON.parse(await e.target.files[0].text()); if (j.notes) for (const [k, v] of j.notes) {const l = S.notes.get(k); if (!l || (v.t || 0) > (l.t || 0)) {S.notes.set(k, v); push(k)}} if (j.set) Object.assign(S.set, j.set, {gkey: S.set.gkey || j.set.gkey}); if (j.win) S.win = j.win; LS.set('notes', [...S.notes]); saveSet(); saveWin(); toast('Данные импортированы'); render()} catch (err) {toast('Файл не подошёл: ' + err.message)}});
+}
+function pAbout(B) {B.innerHTML = `<div class="lst"><h3 class="ct">Слово ${VER}</h3><p>Читалка для изучения Библии: окна переводов, оригинал со Стронгом и подстрочником, комментарии, словари, ссылки, заметки, ИИ.</p><p class="muted">Открывает модули MyBible (.SQLite3, .zip), e-Sword (.bblx, .cmtx, .dctx), Zefania XML, OSIS, BibleQuote (.zip), USFM.</p><p class="muted">Встроенные данные: Синодальный перевод и KJV — общественное достояние; греческий и еврейский текст, лексиконы — STEPBible.org (CC BY 4.0); перекрёстные ссылки — OpenBible.info (CC BY).</p></div>`}
+function pNotes(B) {
+  const list = [...S.notes.values()].filter(n => n.text || n.bm || n.color); const f = S.nf || 'all';
+  const sh = list.filter(n => f === 'all' || (f === 'bm' && n.bm) || (f === 'nt' && n.text) || (f === 'hl' && n.color)).sort((a, b) => S.nsort === 'bible' ? a.b - b.b || a.c - b.c || a.v - b.v : (b.t || 0) - (a.t || 0));
+  B.innerHTML = `<div class="lst"><div class="seg wrap">${[['all', 'Все'], ['bm', 'Закладки'], ['nt', 'Заметки'], ['hl', 'Подкраска']].map(([k, l]) => `<button data-nf="${k}" class="${f === k ? 'on' : ''}">${l}</button>`).join('')}</div> <div class="seg"><button data-nsort="time" class="${S.nsort !== 'bible' ? 'on' : ''}">Сначала новые</button><button data-nsort="bible" class="${S.nsort === 'bible' ? 'on' : ''}">По порядку Библии</button></div>
+    <div style="margin-top:10px">${sh.map(n => `<div class="res" data-go="${n.b}:${n.c}:${n.v}"><b>${esc(refStr(n.b, n.c, n.v))}</b> ${n.bm ? '<span class="tag">закладка</span>' : ''} ${n.color ? `<span class="dot hl${n.color} mini"></span>` : ''}<div>${esc(n.text || '').replace(/\n/g, '<br>')}</div></div>`).join('') || '<p class="muted">Пусто. Нажмите на стих при чтении, чтобы поставить закладку, подкрасить или написать заметку.</p>'}</div></div>`;
+}
+function pSearch(B) {
+  const s = S.srch ||= {q: '', id: S.main, scope: 'all', res: null};
+  B.innerHTML = `<div class="lst"><form class="srch" id="sForm"><input id="sIn" value="${esc(s.q)}" placeholder="Слова, фраза или номер Стронга (G26, H430)" autocomplete="off" enterkeyhint="search"><select id="sMod">${bibles().map(m => `<option value="${esc(m.id)}" ${m.id === s.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></form>
+    <div class="seg" id="sScope">${[['all', 'Вся Библия'], ['ot', 'ВЗ'], ['nt', 'НЗ'], ['bk', bkShort(S.pos.b)]].map(([k, l]) => `<button type="button" data-scope="${k}" class="${s.scope === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>
+    <div id="sRes" style="margin-top:12px">${s.res ? '' : '<p class="muted">Все слова сразу, без учёта регистра и «ё». Номер Стронга покажет все места в оригинале.</p>'}</div></div>`;
+  if (s.res) showRes(s.res); setTimeout(() => $('#sIn')?.focus(), 50);
+}
+function showRes(r) {
+  const box = $('#sRes'); if (!box) return; const lim = 300;
+  const hl = t => {let h = esc(t); for (const w of r.words || []) h = h.replace(new RegExp('(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/е/g, '[её]') + ')', 'gi'), '<mark>$1</mark>'); return h};
+  box.innerHTML = `<p class="muted">Найдено: ${r.rows.length}${r.rows.length > lim ? `, показаны первые ${lim}` : ''}</p>` + r.rows.slice(0, lim).map(x => `<div class="res" data-go="${x.b}:${x.c}:${x.v}"><b>${esc(refStr(x.b, x.c, x.v))}</b><div class="${r.strong && !isNT(x.b) ? 'he' : ''}">${r.strong ? esc(x.word) : hl(x.p)}</div></div>`).join('');
+}
+const fmtMB = n => n ? (n / 1048576).toFixed(n > 10485760 ? 0 : 1) + ' МБ' : '';
+function pMods(B) {
+  const ord = ['bible', 'commentary', 'dictionary', 'xref', 'sub']; const inst = [...S.mods.values()].sort((a, b) => ord.indexOf(a.type) - ord.indexOf(b.type));
+  const cat = CATALOG.filter(c => !S.mods.has(c.id));
+  B.innerHTML = `<div class="lst"><label class="drop" id="drop"><input type="file" id="fileIn" multiple hidden accept=".sqlite3,.SQLite3,.sqlite,.db,.zip,.gz,.bblx,.cmtx,.dctx,.bbli,.xml,.osis,.usfm,.sfm,.txt"><b>${ic('plus', 'width=18 height=18 style="vertical-align:-4px"')} Добавить модули из файлов</b><br><span class="muted">MyBible (.SQLite3, .zip), e-Sword (.bblx, .cmtx, .dctx), Zefania XML, OSIS, BibleQuote (.zip), USFM</span><div id="impSt"></div></label>
+    <h4 class="sub">Установлено</h4>${inst.map(m => `<div class="mod"><span class="ab">${esc(abbr(m).slice(0, 5))}</span><span class="nm"><b>${esc(m.name)}</b><span>${TYPE_RU[m.type] || '?'} · ${fmtMB(m.size)}${m.lang ? ' · ' + esc(m.lang) : ''}${m.strong ? ' · Стронг' : ''}</span></span>${m.type === 'commentary' ? `<button class="sw ${S.set.cmOff.includes(m.id) ? '' : 'on'}" data-cmt="${esc(m.id)}" title="Показывать"><i></i></button>` : ''}<button class="hb" data-rm="${esc(m.id)}" title="Удалить">${ic('trash')}</button></div>`).join('') || '<p class="muted">Пока ничего.</p>'}
+    ${cat.length ? `<h4 class="sub">Каталог</h4>${cat.map(c => `<div class="mod"><span class="ab">${esc(c.id.replace(/\.(dic|xr)$/, '').slice(0, 4))}</span><span class="nm"><b>${esc(c.name)}</b><span>${TYPE_RU[c.type]} · ${c.mb} МБ</span>${DL[c.id] != null ? `<div class="bar" data-bar="${c.id}"><i style="width:${DL[c.id] * 100}%"></i></div>` : ''}</span><button class="btn sec" data-dl="${c.id}" ${DL[c.id] != null ? 'disabled' : ''}>${ic('dl')} Загрузить</button></div>`).join('')}` : ''}
+    <p class="muted" style="margin-top:20px">Модули MyBible можно скачать на <a href="https://mybible.zone/ru/modules/" target="_blank" rel="noopener">mybible.zone</a> или взять из папки MyBible на телефоне.</p></div>`;
+  const fi = $('#fileIn'), dr = $('#drop'); fi.addEventListener('change', () => doImport([...fi.files]));
+  dr.addEventListener('dragover', e => {e.preventDefault(); dr.classList.add('on')}); dr.addEventListener('dragleave', () => dr.classList.remove('on'));
+  dr.addEventListener('drop', e => {e.preventDefault(); dr.classList.remove('on'); doImport([...e.dataTransfer.files])});
+}
+async function doImport(files) {
+  const st = $('#impSt'); let ok = [], bad = [];
+  for (const f of files) {if (st) st.innerHTML = `<p><span class="spin"></span> ${esc(f.name)}…</p>`; try {ok.push(...await importFile(f.name, await f.arrayBuffer()))} catch (e) {bad.push(f.name + ': ' + e.message)}}
+  if (ok.some(id => S.mods.get(id)?.type === 'commentary') && !S.win.some(w => w.t === 'cm')) {S.win.push({id: uid(), t: 'cm'}); saveWin()}
+  render(); toast(ok.length ? `Добавлено модулей: ${ok.length}` + (bad.length ? `, ошибок: ${bad.length}` : '') : bad[0] || 'Ничего не добавлено', 4000);
+}
+
+/* выбор книги → главы → стиха */
+function bookPicker(stage = 'b', pb, pc) {
+  const m = S.mods.get(S.main); if (!m) return;
+  if (stage === 'b') {
+    const pres = new Set(m.present); const sec = (t, arr) => arr.length ? `<div class="bk-sec">${t}</div><div class="bk-g">${arr.map(b => `<button class="bk ${S.pos.b === b ? 'on' : ''}" style="--c:${S.set.bcol ? bcolor(b) : 'var(--acc)'}" data-pb="${b}" title="${esc(bkName(b, m))}">${esc(bkShort(b, m))}</button>`).join('')}</div>` : '';
+    const all = m.present; const ot = all.filter(b => !isNT(b) && PROTO.includes(b)), ap = all.filter(b => !PROTO.includes(b) && BK.has(b)), nt = all.filter(b => isNT(b)), ex = all.filter(b => !BK.has(b));
+    openSheet('Книга', sec('Ветхий Завет', ot) + sec('Новый Завет', nt.sort((a, b) => BOOKS.findIndex(x => x[0] === a) - BOOKS.findIndex(x => x[0] === b))) + sec('Неканонические', ap) + sec('Другие', ex), true);
+  } else if (stage === 'c') {
+    chapters(S.main, pb).then(n => {if (n === 1) return bookPicker('v', pb, 1); openSheet(bkName(pb, m), `<div class="ch-g">${Array.from({length: n}, (_, i) => `<button class="${S.pos.b === pb && S.pos.c === i + 1 ? 'on' : ''}" data-pc="${pb}:${i + 1}">${i + 1}</button>`).join('')}</div>`, true)});
+  } else {
+    chapter(S.main, pb, pc).then(r => openSheet(`${bkName(pb, m)} ${pc}`, `<button class="btn sec" data-go="${pb}:${pc}:0" style="margin-bottom:10px">Вся глава</button><div class="ch-g">${r.map(x => `<button data-go="${pb}:${pc}:${x.verse}">${x.verse}</button>`).join('')}</div>`, true));
+  }
+}
+function modPicker(wid) {
+  const w = S.win.find(x => x.id === wid);
+  openSheet('Модуль Библии', bibles().map(m => `<button class="mod ${m.id === w.m ? 'on' : ''}" style="width:100%;text-align:left" data-setmod="${wid}:${esc(m.id)}"><span class="ab">${esc(abbr(m).slice(0, 5))}</span><span class="nm"><b>${esc(m.name)}</b><span>${esc(m.lang || '')}${m.strong ? ' · Стронг' : ''}${m.words ? ' · подстрочник' : ''}</span></span></button>`).join('') + `<p><button class="btn sec" data-panel="mods">Добавить модуль</button></p>`);
+}
+function winMenu(wid, el) {
+  const i = S.win.findIndex(x => x.id === wid); const w = S.win[i];
+  showPop(el, `<b>${WT[w.t]}</b><div class="pm">${w.t === 'bible' ? `<button data-wmod="${wid}">Сменить модуль</button>` : ''}${i ? `<button data-wup="${i}">Поменять с предыдущим</button>` : ''}<button data-panel="open">Открыть окно…</button><button data-panel="layout">Расположение окон</button>${S.win.length > 1 ? `<button data-wclose="${wid}">Закрыть окно</button>` : ''}</div>`);
+}
+
+/* ---------------- события ---------------- */
+function persist() {LS.set('pos', S.pos); LS.set('main', S.main); LS.set('dic', S.dic); saveWin()}
+async function go(b, c, v) {
+  const m = S.mods.get(S.main);
+  if (m && !m.present.includes(b)) {const w0 = S.win.find(w => w.t === 'bible'); const alt = bibles().find(x => x.present.includes(b)); if (alt && w0) w0.m = alt.id}
+  if (S.pos.b !== b || S.pos.c !== c) {(S.hist ||= []).push({...S.pos}); if (S.hist.length > 60) S.hist.shift()}
+  S.pos = {b, c}; S.sel = v ? {b, c, v} : null; S.scrollTo = v || null; S.panel = null; persist(); closeSheet(); $('.pop')?.remove(); render();
+}
+async function step(d) {
+  const m = S.mods.get(S.main); if (!m) return; let {b, c} = S.pos; const n = await chapters(S.main, b);
+  if (d > 0 && c < n) c++; else if (d < 0 && c > 1) c--; else {const i = m.present.indexOf(b) + d; if (i < 0 || i >= m.present.length) return; b = m.present[i]; c = d > 0 ? 1 : await chapters(S.main, b)}
+  go(b, c);
+}
+function selVerse(v) {
+  S.sel = S.sel && S.sel.v === v && S.sel.b === S.pos.b && S.sel.c === S.pos.c ? null : {b: S.pos.b, c: S.pos.c, v};
+  markSel(); renderBar(); refreshSide();
+}
+function refreshSide() {S.win.forEach((w, i) => {if (w.t !== 'bible') renderWin(w, i); else {const el = document.querySelector(`.win[data-w="${w.id}"] .pos`); if (el) el.textContent = `${bkShort(S.pos.b, S.mods.get(w.m))} ${S.pos.c}${S.sel ? ':' + S.sel.v : ''}`}})}
+function strongTap(code) {
+  if (/^\d+$/.test(code)) {const m = S.mods.get(S.main); code = (m?.info?.strong_numbers_prefix || (isNT(S.pos.b) ? 'G' : 'H')) + code}
+  code = code.toUpperCase().replace(/^([GH])0+/, '$1'); S.dic = code; persist();
+  if (S.set.dicAuto && !S.win.some(w => w.t === 'dic')) {S.win.push({id: uid(), t: 'dic'}); saveWin(); render()}
+  if (S.win.some(w => w.t === 'dic')) {closeSheet(); S.win.forEach((w, i) => w.t === 'dic' && renderWin(w, i))} else strongPopup(code);
+}
+async function strongPopup(code) {
+  const lx = await lexicon(code); S._lx = lx;
+  openSheet('Стронг ' + code + (lx[0]?.r.lexeme ? ' · ' + lx[0].r.lexeme : ''), (lx.length ? lx.map((x, i) => `<div class="cm"><div class="cm-h"><span>${esc(x.m.name)}</span><span class="grow"></span><button class="chip" data-trl="${i}">${ic('tr')} Перевести</button></div><div class="cm-b lx">${safeHtml(x.r.definition)}</div></div>`).join('') : `<p class="muted">Статьи ${esc(code)} нет в словарях.</p>`) + `<button class="btn sec" data-conc="${esc(code)}">Все места употребления</button>`);
+}
+async function linkClick(href, el) {
+  const m = href.match(/^B:\s*(\d+)\s+(\d+)(?::(\d+))?(?:-(\d+))?/i);
+  if (m) {const [b, c, v, v2] = [+m[1], +m[2], +(m[3] || 1), +(m[4] || 0)]; const t = await verseText(S.main, b, c, v, v2 || v).catch(() => []); showPop(el, `<b>${esc(refStr(b, c, v, v2))}</b><div>${t.map(r => esc(plain(r.text))).join(' ') || '—'}</div><p><button class="chip" data-go="${b}:${c}:${v}">Перейти</button></p>`); return}
+  const s = href.match(/^S:\s*([GH]?\d+)/i); if (s) strongTap(s[1]);
+}
+function showPop(el, html) {
+  $('.pop')?.remove(); const p = document.createElement('div'); p.className = 'pop'; p.innerHTML = html; document.body.appendChild(p);
+  const r = el.getBoundingClientRect(); const top = r.bottom + 8 + p.offsetHeight > innerHeight ? r.top - p.offsetHeight - 8 : r.bottom + 8;
+  p.style.top = Math.max(8, top) + 'px'; p.style.left = Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, r.left)) + 'px';
+}
+async function aiAsk(text) {
+  const {b, c, v} = S.sel; const k = nkey(b, c, v); const hist = S.ai[k] ||= [];
+  hist.push({r: 'u', t: text}); const upd = () => {const bx = $('#sheet .sbody'); if (bx && S.bk === 'ai') {bx.innerHTML = aiHtml(); bx.scrollTop = bx.scrollHeight}}; upd();
+  try {
+    const tr = await Promise.all(bibles().filter(m => m.present?.includes(b) && !m.words).slice(0, 4).map(async m => `${m.name}: ${plain((await verseText(m.id, b, c, v))[0]?.text || '')}`));
+    const o = await origWords(b, c, v);
+    const ctx = (await verseText(S.main, b, c, Math.max(1, v - 3), v + 3)).map(r => `${r.verse}. ${plain(r.text)}`).join('\n');
+    const orig = o ? o.w.map(w => `${w.word} (${w.strong}, ${w.morph}, «${w.gloss}»)`).join(' ') : '';
+    const prompt = `Стих: ${refStr(b, c, v)} (${bkName(b)} ${c}:${v})\n\nПереводы:\n${tr.join('\n')}\n\n${orig ? 'Оригинал со Стронгом и морфологией:\n' + orig + '\n\n' : ''}Контекст:\n${ctx}\n\n${hist.filter(m => m.r !== 'e').slice(-7, -1).map(m => (m.r === 'u' ? 'Вопрос: ' : 'Ответ: ') + m.t).join('\n')}\nВопрос: ${text}`;
+    hist.push({r: 'a', t: await gemini(prompt, 'Ты помощник пастора и знаток библейской экзегезы, греческого и еврейского языков. Отвечай по-русски, ясно и по делу, с опорой на текст, контекст и оригинал. Ссылки на стихи пиши как «Ин 3:16». Различай то, что прямо сказано в тексте, и толкования разных традиций. Короткие абзацы и списки.')});
+  } catch (e) {hist.push({r: 'e', t: e.message})}
+  LS.set('ai', S.ai); upd();
+}
+async function exportData() {
+  const j = JSON.stringify({app: 'slovo', v: VER, at: new Date().toISOString(), notes: [...S.notes], set: {...S.set, gkey: ''}, win: S.win, pos: S.pos}, null, 1);
+  const url = URL.createObjectURL(new Blob([j], {type: 'application/json'}));
+  $('#expOut').innerHTML = `<p><a class="btn" href="${url}" download="slovo-dannye.json">${ic('dl')} Скачать файл</a> <button class="btn sec" data-copyexp>Скопировать текст</button></p><p class="muted">${S.notes.size} записей.</p>`; S._exp = j;
+}
+
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button,[data-v],[data-go],[data-strong],[data-xr],a[data-href],.S,label,.iw');
+  if (S.gm && !(t && t.closest('#tb,#gm'))) {S.gm = false; renderTb()}
+  else if (S.gm && t && t.closest('#gm') && !t.dataset.act?.startsWith('gm')) setTimeout(() => {S.gm = false; renderTb()}, 0);
+  if (!e.target.closest('.pop') && !(t && t.matches('a[data-href]'))) $('.pop')?.remove();
+  if (!t) return; const d = t.dataset;
+  if (t.matches('a[data-href]')) {e.preventDefault(); if (/^https?:/.test(d.href)) {open(d.href, '_blank', 'noopener'); return} linkClick(d.href, t); return}
+  if (t.classList.contains('S')) {e.stopPropagation(); strongTap(d.s); return}
+  if (d.rec) {recAct(d.rec); return}
+  if (d.xr) {e.stopPropagation(); S.sel = {b: S.pos.b, c: S.pos.c, v: +d.xr}; markSel(); renderBar(); refreshSide(); balloon('xr'); return}
+  if (d.stg) {S.set[d.stg] = !S.set[d.stg]; saveSet(); t.classList.toggle('on', S.set[d.stg]); t.setAttribute('aria-checked', S.set[d.stg]); renderWs(); return}
+  if (d.fav) {const f = S.set.fav ||= []; S.set.fav = f.includes(d.fav) ? f.filter(i => i !== d.fav) : [...f, d.fav]; saveSet(); t.classList.toggle('on'); return}
+  if (d.strong) {strongTap(d.strong); return}
+  if (d.dicset) {S.dic = d.dicset; persist(); S.win.forEach((w, i) => w.t === 'dic' && renderWin(w, i)); return}
+  if (d.panel) {closeSheet(); $('.pop')?.remove(); if (d.panel === 'search') S.srch = S.srch || null; S.panel = d.panel; renderPanel(); return}
+  if (d.go) {const [b, c, v] = d.go.split(':').map(Number); go(b, c, v); return}
+  if (d.v && t.closest('.win')) {selVerse(+d.v); return}
+  if (d.pb) {bookPicker('c', +d.pb); return}
+  if (d.pc) {const [b, c] = d.pc.split(':').map(Number); bookPicker('v', b, c); return}
+  if (d.wmod) {$('.pop')?.remove(); modPicker(d.wmod); return}
+  if (d.setmod) {const [wid, ...rest] = d.setmod.split(':'); const w = S.win.find(x => x.id === wid); w.m = rest.join(':'); saveWin(); closeSheet(); render(); return}
+  if (d.wmenu) {winMenu(d.wmenu, t); return}
+  if (d.il) {const w = S.win.find(x => x.id === d.il); w.il = !w.il; saveWin(); render(); return}
+  if (d.wclose) {$('.pop')?.remove(); if (S.win.length > 1) {S.win = S.win.filter(w => w.id !== d.wclose); saveWin(); render()} return}
+  if (d.wup) {const i = +d.wup; $('.pop')?.remove(); [S.win[i - 1], S.win[i]] = [S.win[i], S.win[i - 1]]; saveWin(); render(); return}
+  if (d.addwin) {S.win.push({id: uid(), t: d.addwin, m: d.addwin === 'bible' ? (bibles().find(b => !S.win.some(w => w.m === b.id)) || bibles()[0])?.id : undefined}); saveWin(); S.panel = null; render(); return}
+  if (d.lay) {const [k, f, v] = d.lay.split(':'); S.set[k] = {...S.set[k], [f]: f === 'per' ? +v : v}; saveSet(); render(); return}
+  if (d.hl != null) {const {b, c, v} = S.sel; setNote(b, c, v, {color: +d.hl}); document.querySelectorAll(`.win .v[data-v="${v}"]`).forEach(x => {x.className = x.className.replace(/\bhl\d\b/g, '').trim(); if (+d.hl) x.classList.add('hl' + d.hl)}); renderBar(); return}
+  if (d.balloon) {balloon(d.balloon); return}
+  if (d.dl) {const c = CATALOG.find(x => x.id === d.dl); if (c) {await download(c); if (S.bk) balloon(S.bk)} return}
+  if (d.rm) {if (t.dataset.sure) {await removeMod(d.rm); render()} else {t.dataset.sure = 1; t.innerHTML = '<span style="font-size:12px;color:var(--jesus);font-weight:600">Удалить?</span>'; t.style.width = 'auto'; setTimeout(() => {if (t.isConnected) {delete t.dataset.sure; t.innerHTML = ic('trash'); t.style.width = ''}}, 3000)} return}
+  if (d.cmt) {S.set.cmOff = S.set.cmOff.includes(d.cmt) ? S.set.cmOff.filter(x => x !== d.cmt) : [...S.set.cmOff, d.cmt]; saveSet(); render(); return}
+  if (d.themeSet) {S.set.theme = d.themeSet; saveSet(); applyStyle(); renderPanel(); return}
+  if (d.font) {S.set.font = d.font; saveSet(); render(); return}
+  if (d.lh) {S.set.lh = +d.lh; saveSet(); render(); return}
+  if (d.fs) {S.set.fs = Math.max(13, Math.min(32, S.set.fs + +d.fs)); saveSet(); render(); return}
+  if (d.tg) {S.set[d.tg] = !S.set[d.tg]; saveSet(); render(); return}
+  if (d.gm) {S.set.gmodel = d.gm; saveSet(); render(); return}
+  if (d.sdir) {S.set.syncDir = d.sdir; saveSet(); startSync(); render(); return}
+  if (d.nf) {S.nf = d.nf; renderPanel(); return}
+  if (d.nsort) {S.nsort = d.nsort; renderPanel(); return}
+  if (d.scope) {S.srch.scope = d.scope; $('#sForm').requestSubmit(); return}
+  if (d.aiq) {aiAsk(d.aiq); return}
+  if (d.copyexp != null) {try {await navigator.clipboard.writeText(S._exp); toast('Скопировано')} catch {toast('Не удалось скопировать')} return}
+  if (d.conc) {closeSheet(); S.srch = {q: d.conc, id: S.main, scope: 'all', res: null}; S.panel = 'search'; renderPanel(); S.srch.res = await searchRun(d.conc, S.main, 'all'); showRes(S.srch.res); return}
+  if (d.trc != null || d.trl != null) {
+    const box = t.closest('.cm').querySelector('.cm-b'); const src = d.trc != null ? S._cm[+d.trc].r.text : S._lx[+d.trl].r.definition;
+    if (t.dataset.done) {const tr = t.dataset.done === 'tr'; box.innerHTML = safeHtml(tr ? src : box.dataset.tr); t.dataset.done = tr ? 'or' : 'tr'; t.innerHTML = ic('tr') + (tr ? ' Перевод' : ' Оригинал'); return}
+    t.disabled = true; t.innerHTML = '<span class="spin"></span> Перевожу';
+    try {const r = await translate(src); box.dataset.tr = r; box.innerHTML = safeHtml(r); t.dataset.done = 'tr'; t.innerHTML = ic('tr') + ' Оригинал'} catch (err) {t.innerHTML = ic('tr') + ' Перевести'; toast(err.message, 5000)}
+    t.disabled = false; return;
+  }
+  switch (d.act) {
+    case 'menu': S.panel = S.panel === 'menu' ? null : 'menu'; renderPanel(); break;
+    case 'pback': S.panel = 'menu'; renderPanel(); break;
+    case 'gm': S.gm = !S.gm; renderTb(); break;
+    case 'hback': {const p = S.hist?.pop(); if (p) {S.pos = {b: p.b, c: p.c}; S.sel = null; persist(); render()} break}
+    case 'more': showPop(t, `<b>Ещё</b><div class="pm"><button data-panel="layout">Расположение окон</button><button data-panel="ai">ИИ (Gemini)</button><button data-panel="sync">Облачная синхронизация</button><button data-panel="notes">Аннотации и заметки</button><button data-panel="data">Экспорт и импорт данных</button></div>`); break;
+    case 'colreset': S.set.col = {}; saveSet(); applyStyle(); renderPanel(); break;
+    case 'prev': step(-1); break; case 'next': step(1); break;
+    case 'books': bookPicker(); break;
+    case 'sclose': closeSheet(); break;
+    case 'unsel': S.sel = null; markSel(); renderBar(); refreshSide(); break;
+    case 'bm': {const {b, c, v} = S.sel; const n = S.notes.get(nkey(b, c, v)) || {}; setNote(b, c, v, {bm: !n.bm}); document.querySelectorAll(`.win .v[data-v="${v}"]`).forEach(x => x.classList.toggle('bm', !n.bm)); renderBar(); break}
+    case 'copyv': {const {b, c, v} = S.sel; const t2 = (await verseText(S.main, b, c, v))[0]?.text; try {await navigator.clipboard.writeText(`${plain(t2)} (${refStr(b, c, v)})`); toast('Стих скопирован')} catch {toast('Не удалось скопировать')} break}
+    case 'wreset': S.win = defWins(); saveWin(); render(); break;
+    case 'exp': exportData(); break;
+    case 'in': signIn(); break; case 'out': signOut(); break;
+  }
+});
+document.addEventListener('click', e => {if (S.panel === 'menu' && e.target.id === 'panel') {S.panel = null; renderPanel()}});
+document.addEventListener('submit', async e => {
+  e.preventDefault();
+  if (e.target.id === 'aiForm') {const i = $('#aiIn'); if (i.value.trim()) {const v = i.value.trim(); i.value = ''; aiAsk(v)}}
+  if (e.target.id === 'sForm') {const s = S.srch; s.q = $('#sIn').value; s.id = $('#sMod').value; $('#sRes').innerHTML = '<span class="spin"></span>'; s.res = await searchRun(s.q, s.id, s.scope); pSearch($('#scb'))}
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.col) {(S.set.col ||= {})[t.dataset.col] = t.value; saveSet(); applyStyle()}
+  else if (t.dataset.rng) {S.set[t.dataset.rng] = +t.value; saveSet(); applyStyle(); const o = $('#rv_' + t.dataset.rng); if (o) o.textContent = t.value}
+  else if (t.id === 'setq') {const q = t.value.toLowerCase().trim(); document.querySelectorAll('.sbody2 .srow').forEach(r => r.classList.toggle('hid', !!q && !r.textContent.toLowerCase().includes(q))); document.querySelectorAll('.sbody2 .shd').forEach(h => {let n = h.nextElementSibling, any = false; while (n && !n.classList.contains('shd')) {if (!n.classList.contains('hid')) any = true; n = n.nextElementSibling} h.classList.toggle('hid', !!q && !any)})}
+});
+document.addEventListener('change', e => {if (e.target.id === 'sMod') $('#sForm').requestSubmit()});
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input,textarea')) return;
+  if (e.key === 'Escape') {if ($('#sheet')) closeSheet(); else if (S.panel) {S.panel = null; renderPanel()} else if (S.sel) {S.sel = null; markSel(); renderBar(); refreshSide()}}
+  if (!S.panel && !$('#sheet')) {if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1)}
+});
+{let x0 = null, y0 = 0; const ws = $('#ws'); ws.addEventListener('touchstart', e => {if (e.target.closest('.wb') && !e.target.closest('.il')) {x0 = e.touches[0].clientX; y0 = e.touches[0].clientY}}, {passive: true}); ws.addEventListener('touchend', e => {if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; if (Math.abs(dx) > 90 && Math.abs(dy) < 50) step(dx < 0 ? 1 : -1); x0 = null})}
+let rT; addEventListener('resize', () => {clearTimeout(rT); rT = setTimeout(renderWs, 200)});
+const searchRunOrig = searchRun;
+
+/* ---------------- запуск ---------------- */
+(async () => {
+  applyStyle();
+  $('#ws').innerHTML = '<div class="empty"><span class="spin"></span><p>Открываю библиотеку…</p></div>';
+  try {await sqlReady} catch {$('#ws').innerHTML = '<div class="empty"><h2>Нет связи</h2><p>Для первого запуска нужен интернет.</p></div>'; return}
+  const keys = await idb.keys('mods').catch(() => []);
+  const saved = new Map(LS.get('mods', []).map(m => [m.id, m]));
+  for (const id of keys) {S.mods.set(id, Object.assign({id}, saved.get(id))); try {await loadMeta(id); if (saved.get(id)?.name) S.mods.get(id).name = saved.get(id).name} catch (e) {console.warn(id, e)}}
+  if (!keys.length && !LS.get('seeded')) {
+    LS.set('seeded', 1); S.seeding = true;
+    $('#ws').innerHTML = `<div class="empty"><h2>Загружаю базовые модули</h2><p>Синодальный перевод, KJV, греческий НЗ, лексиконы Стронга и перекрёстные ссылки. Один раз, около 15 МБ.</p><div class="bar" style="max-width:320px;margin:16px auto"><i id="seedBar"></i></div></div>`;
+    const auto = CATALOG.filter(c => c.auto); let i = 0;
+    for (const c of auto) {await download(c); $('#seedBar') && ($('#seedBar').style.width = (++i / auto.length * 100) + '%')}
+    S.seeding = false;
+  }
+  render();
+  fb().catch(() => syncState('без синхронизации'));
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude/.test(location.host)) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
