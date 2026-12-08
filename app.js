@@ -220,10 +220,25 @@ async function fromBibleQuote(zip, files) {
     const chs = html.split(new RegExp(chapSign.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')).slice(1);
     chs.forEach((ch, ci) => {
       const vs = ch.split(new RegExp(verseSign.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')).slice(1);
-      vs.forEach((v, vi) => {const t = v.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/^\s*\d+\s*/, '').replace(/\s+/g, ' ').trim(); if (t) rows.push([n, ci + 1, vi + 1, esc(t).replace(/(\d+)(?=\s|$)/g, (m) => val('StrongNumbers') === 'Y' ? `<S>${m}</S>` : m)])});
+      vs.forEach((v, vi) => {const t = bqText(v); if (t.replace(/<[^>]+>/g, '').trim()) rows.push([n, ci + 1, vi + 1, t])});
     });
   }
-  const d = newMB({description: title, strong_numbers: val('StrongNumbers') === 'Y' ? 'true' : 'false'}); mbBible(d, rows, names); return {d, type: 'bible', name: title};
+  const lang = (val('Language') || '').split(/[_-]/)[0].toLowerCase(); const sn = val('BibleShortName') || '';
+  const d = newMB({description: title.replace(/\s+[A-Za-z]{5,}$/, ''), abbreviation: sn, language: lang, detailed_info: val('Copyright') || ''}); mbBible(d, rows, names); return {d, type: 'bible', name: title, id: sn.replace(/[^\p{L}\p{N}_+-]/gu, '').slice(0, 12)};
+}
+function bqText(v) {
+  const out = []; const st = []; const re = /<(\/?)([A-Za-z]+)([^>]*?)(\/?)>|([^<]+)/g; let m, first = true;
+  v = v.replace(/<sup>[^<]*<\/sup>/gi, '').replace(/^\s*\d+\s*/, '');
+  while ((m = re.exec(v))) {
+    if (m[5] != null) {out.push(esc(m[5].replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' '))); continue}
+    const close = m[1] === '/', tag = m[2].toLowerCase();
+    if (tag === 'p' && m[4] === '/') {out.push('<pb/>'); continue}
+    if (tag === 'br') {out.push('<br/>'); continue}
+    if (tag === 'i' || tag === 'b') {out.push(`<${close ? '/' : ''}${tag}>`); continue}
+    if (tag === 'font') {if (close) {const t = st.pop(); if (t) out.push('</J>')} else {const j = /darkred|#?8b0000|red/i.test(m[3]); st.push(j); if (j) out.push('<J>')} continue}
+  }
+  while (st.length) if (st.pop()) out.push('</J>');
+  return out.join('').replace(/^(\s|<pb\/>|<br\/>)+/, '').replace(/(\s|<br\/>|<pb\/>)+$/, '').replace(/\s{2,}/g, ' ').trim();
 }
 function guessBook(full, short) {
   const s = (full + ' ' + short).toLowerCase();
@@ -245,7 +260,7 @@ async function importFile(name, buf, src = 'file') {
   const out = [];
   if (u8[0] === 0x50 && u8[1] === 0x4b) { // zip
     const zip = await JSZip.loadAsync(u8); const files = zip.files;
-    if (Object.keys(files).some(n => /bibleqt\.ini$/i.test(n))) {const r = await fromBibleQuote(zip, files); out.push(await storeConverted(r, modIdFrom(name)))}
+    if (Object.keys(files).some(n => /bibleqt\.ini$/i.test(n))) {const r = await fromBibleQuote(zip, files); out.push(await storeConverted(r, r.id || modIdFrom(name)))}
     else for (const n of Object.keys(files)) {if (files[n].dir || /(^|\/)\.|__MACOSX/.test(n)) continue; try {out.push(...await importFile(n, await files[n].async('uint8array'), src))} catch (e) {console.warn(n, e)}}
     return out;
   }
@@ -505,6 +520,316 @@ async function searchRun(qs, id, scope) {
   const rows = CACHE.get(id).filter(r => inScope(scope, r.b) && words.every(w => r.n.includes(w)));
   return {rows, words};
 }
+/* =================== ЧИТАЛКА: epub, fb2, docx, pdf, txt, md, html, rtf =================== */
+ICON.rdleft = '<path d="M15 5l-7 7 7 7"/>'; ICON.rdright = '<path d="M9 5l7 7-7 7"/>'; ICON.rdtrash = '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>'; ICON.rdcopy = '<rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 16V6a2 2 0 0 1 2-2h8"/>';
+ICON.lib = '<path d="M4 4.5h5a3 3 0 0 1 3 3V20a2.5 2.5 0 0 0-2.5-2.5H4z"/><path d="M20 4.5h-5a3 3 0 0 0-3 3V20a2.5 2.5 0 0 1 2.5-2.5H20z"/>';
+const RD = {books: LS.get('books', []), cur: null, fs: LS.get('rdfs', 19), sel: null};
+const rdSave = () => LS.set('books', RD.books);
+const rdAnn = id => LS.get('bkann:' + id, {hl: []});
+const rdAnnSave = (id, a) => LS.set('bkann:' + id, a);
+const RD_TAGS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'li', 'pre']);
+const RD_INL = new Set(['i', 'b', 'em', 'strong', 'u', 'sup', 'sub', 'br', 'span']);
+
+/* --- нормализация: из любого DOM в чистый HTML с data-p --- */
+function rdClean(root) {
+  const out = []; let n = 0;
+  const open = (tag, inner) => {const t = /^h[1-6]$/.test(tag) ? tag : tag === 'blockquote' ? 'blockquote' : 'p'; if (!inner.replace(/<[^>]+>/g, '').trim()) return; out.push(`<${t} data-p="${n++}">${inner}</${t}>`)};
+  const inl = node => {
+    let s = '';
+    for (const c of node.childNodes) {
+      if (c.nodeType === 3) s += esc(c.nodeValue.replace(/\s+/g, ' '));
+      else if (c.nodeType === 1) {
+        const t = c.localName.toLowerCase();
+        if (t === 'br') s += '<br>';
+        else if (t === 'img' || t === 'script' || t === 'style' || t === 'svg' || t === 'image') continue;
+        else if (['i', 'em', 'emphasis', 'cite'].includes(t)) s += `<i>${inl(c)}</i>`;
+        else if (['b', 'strong'].includes(t)) s += `<b>${inl(c)}</b>`;
+        else if (t === 'sup' || t === 'sub' || t === 'u') s += `<${t}>${inl(c)}</${t}>`;
+        else s += inl(c);
+      }
+    }
+    return s;
+  };
+  const walk = node => {
+    for (const c of node.childNodes) {
+      if (c.nodeType === 3) {const t = c.nodeValue.replace(/\s+/g, ' ').trim(); if (t) open('p', esc(t))}
+      else if (c.nodeType === 1) {
+        const t = c.localName.toLowerCase();
+        if (['script', 'style', 'head', 'img', 'svg', 'image', 'binary', 'title-info'].includes(t)) continue;
+        if (RD_TAGS.has(t) || ['title', 'subtitle', 'v', 'epigraph', 'text-author'].includes(t)) {
+          const hasBlock = [...c.children].some(x => RD_TAGS.has(x.localName.toLowerCase()) || ['p', 'v'].includes(x.localName.toLowerCase()));
+          if (hasBlock) walk(c); else open(t === 'title' ? 'h2' : t === 'subtitle' ? 'h3' : t === 'epigraph' ? 'blockquote' : t === 'v' ? 'p' : t, inl(c));
+        } else if (['div', 'section', 'body', 'article', 'main', 'ul', 'ol', 'table', 'tbody', 'tr', 'poem', 'stanza', 'cite', 'a', 'span', 'font', 'td', 'th', 'dd', 'dt', 'dl', 'figure', 'center', 'html'].includes(t)) {
+          const hasBlock = [...c.querySelectorAll('*')].some(x => RD_TAGS.has(x.localName.toLowerCase()) || ['p', 'v'].includes(x.localName.toLowerCase()));
+          if (hasBlock) walk(c); else open('p', inl(c));
+        } else if (t === 'empty-line') {} else open('p', inl(c));
+      }
+    }
+  };
+  walk(root); return out.join('');
+}
+const rdParseHtml = (html, mime = 'text/html') => new DOMParser().parseFromString(html, mime);
+const rdText = html => {const d = document.createElement('div'); d.innerHTML = html; return d.textContent};
+
+/* --- форматы --- */
+async function rdEpub(buf) {
+  const zip = await JSZip.loadAsync(buf);
+  const dec = async n => new TextDecoder('utf-8').decode(await zip.file(n).async('uint8array'));
+  const cont = rdParseHtml(await dec('META-INF/container.xml'), 'text/xml');
+  const opfPath = cont.querySelector('rootfile')?.getAttribute('full-path'); const base = opfPath.replace(/[^/]*$/, '');
+  const opf = rdParseHtml(await dec(opfPath), 'text/xml');
+  const man = {}; opf.querySelectorAll('manifest > item').forEach(i => man[i.getAttribute('id')] = i);
+  const title = opf.querySelector('metadata > *|title, metadata title')?.textContent || '', author = opf.querySelector('metadata > *|creator, metadata creator')?.textContent || '';
+  const spine = [...opf.querySelectorAll('spine > itemref')].map(i => man[i.getAttribute('idref')]).filter(Boolean);
+  const secs = [], toc = []; const resolve = h => decodeURIComponent((base + h).replace(/[^/]+\/\.\.\//g, ''));
+  const hrefIdx = {};
+  for (const it of spine) {
+    const p = resolve(it.getAttribute('href')); const f = zip.file(p) || zip.file(it.getAttribute('href')); if (!f) continue;
+    const doc = rdParseHtml(new TextDecoder('utf-8').decode(await f.async('uint8array')), 'text/html');
+    const h = rdClean(doc.body || doc.documentElement); if (!rdText(h).trim()) continue;
+    hrefIdx[p] = secs.length; const head = doc.querySelector('h1,h2,h3')?.textContent?.trim();
+    secs.push(h); toc.push({t: (head || 'Раздел ' + secs.length).slice(0, 80), i: secs.length - 1});
+  }
+  // оглавление из nav/ncx
+  try {
+    const nav = [...opf.querySelectorAll('manifest > item')].find(i => /nav/.test(i.getAttribute('properties') || '')) || man[opf.querySelector('spine')?.getAttribute('toc')];
+    if (nav) {
+      const np = resolve(nav.getAttribute('href')); const nd = rdParseHtml(await dec(np), /ncx$/i.test(np) ? 'text/xml' : 'text/html'); const nb = np.replace(/[^/]*$/, '');
+      const pts = [...nd.querySelectorAll('navPoint')].length ? [...nd.querySelectorAll('navPoint')].map(n => [n.querySelector('text')?.textContent, n.querySelector('content')?.getAttribute('src')]) : [...nd.querySelectorAll('nav a')].map(a => [a.textContent, a.getAttribute('href')]);
+      const t2 = []; for (const [t, h] of pts) {if (!h || !t) continue; const k = decodeURIComponent((nb + h.split('#')[0]).replace(/[^/]+\/\.\.\//g, '')); if (hrefIdx[k] != null) t2.push({t: t.trim().slice(0, 80), i: hrefIdx[k]})}
+      if (t2.length > 1) {toc.length = 0; toc.push(...t2)}
+    }
+  } catch {}
+  return {title, author, secs, toc};
+}
+async function rdFb2(buf) {
+  let txt = new TextDecoder('utf-8').decode(buf); const enc = (txt.match(/encoding="([^"]+)"/) || [])[1];
+  if (enc && !/utf-?8/i.test(enc)) try {txt = new TextDecoder(enc).decode(buf)} catch {}
+  const doc = rdParseHtml(txt, 'text/xml');
+  const title = doc.querySelector('book-title')?.textContent || '', author = [...(doc.querySelector('author')?.children || [])].map(x => x.textContent).filter(Boolean).join(' ');
+  const secs = [], toc = [];
+  const bodies = [...doc.querySelectorAll('FictionBook > body, body')].filter(b => !b.getAttribute('name') || b.getAttribute('name') !== 'notes');
+  for (const b of bodies) {
+    const tops = [...b.children].filter(c => c.localName === 'section');
+    if (!tops.length) {const h = rdClean(b); if (h) {secs.push(h); toc.push({t: 'Текст', i: secs.length - 1})}} else for (const s of tops) {
+      const flat = [s]; const h = rdClean(s); if (!rdText(h).trim()) continue; secs.push(h); toc.push({t: (s.querySelector(':scope > title')?.textContent || 'Часть ' + secs.length).trim().replace(/\s+/g, ' ').slice(0, 80), i: secs.length - 1});
+    }
+  }
+  return {title, author, secs, toc};
+}
+async function rdDocx(buf) {
+  const zip = await JSZip.loadAsync(buf); const xml = await zip.file('word/document.xml').async('string'); const doc = rdParseHtml(xml, 'text/xml');
+  const out = []; let n = 0; const secs = [], toc = []; let cur = [];
+  const flush = (t) => {if (cur.length) {secs.push(cur.join('')); toc.push({t: t || 'Раздел ' + secs.length, i: secs.length - 1}); cur = []; n = 0}};
+  let curTitle = '';
+  for (const p of doc.getElementsByTagName('w:p')) {
+    const st = p.getElementsByTagName('w:pStyle')[0]?.getAttribute('w:val') || ''; const h = (st.match(/Heading\s*(\d)|Заголовок\s*(\d)/i) || []);
+    let s = '';
+    for (const r of p.getElementsByTagName('w:r')) {
+      const t = [...r.getElementsByTagName('w:t')].map(x => x.textContent).join(''); if (!t && !r.getElementsByTagName('w:br').length) continue;
+      let h2 = esc(t) + (r.getElementsByTagName('w:br').length ? '<br>' : '');
+      if (r.getElementsByTagName('w:b').length) h2 = `<b>${h2}</b>`; if (r.getElementsByTagName('w:i').length) h2 = `<i>${h2}</i>`; s += h2;
+    }
+    if (!s.replace(/<[^>]+>/g, '').trim()) continue;
+    const lvl = +(h[1] || h[2] || 0);
+    if (lvl === 1 || lvl === 2) {flush(curTitle); curTitle = rdText(s).slice(0, 80)}
+    cur.push(`<${lvl ? 'h' + Math.min(4, lvl + 1) : 'p'} data-p="${n++}">${s}</${lvl ? 'h' + Math.min(4, lvl + 1) : 'p'}>`);
+  }
+  flush(curTitle); return {title: '', author: '', secs: secs.length ? secs : [''], toc};
+}
+let rdPdfLib;
+async function rdPdf(buf) {
+  if (!rdPdfLib) {
+    await new Promise((res, rej) => {const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'; s.onload = res; s.onerror = () => rej(new Error('Не удалось загрузить pdf.js')); document.head.appendChild(s)});
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; rdPdfLib = pdfjsLib;
+  }
+  const pdf = await rdPdfLib.getDocument({data: buf.slice(0)}).promise; const secs = [], toc = [];
+  const per = 5; let cur = [], n = 0;
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const tc = await (await pdf.getPage(i)).getTextContent(); let line = '', y = null, paras = [];
+    for (const it of tc.content) {
+      if (y != null && Math.abs(it.transform[5] - y) > 2) {paras.push(line); line = ''}
+      line += it.str + (it.hasEOL ? ' ' : ''); y = it.transform[5];
+    }
+    if (line) paras.push(line);
+    // склеить строки в абзацы: новый абзац после строки, оканчивающейся на . ! ? » и короче 70% максимума
+    const mx = Math.max(...paras.map(p => p.length), 1); let acc = '';
+    for (const p of paras) {acc += (acc && !/-$/.test(acc) ? ' ' : '') + p.trim(); acc = acc.replace(/-$/, ''); if (/[.!?»:]$/.test(acc) && p.length < mx * 0.8) {cur.push(`<p data-p="${n++}">${esc(acc.trim())}</p>`); acc = ''}}
+    if (acc.trim()) cur.push(`<p data-p="${n++}">${esc(acc.trim())}</p>`);
+    if (i % per === 0 || i === pdf.numPages) {secs.push(cur.join('')); toc.push({t: `Страницы ${i - per + 1 > 0 ? Math.max(1, i - per + 1) : 1}–${i}`, i: secs.length - 1}); cur = []; n = 0}
+  }
+  return {title: '', author: '', secs, toc};
+}
+function rdTxt(txt, kind) {
+  const secs = [], toc = []; let cur = [], n = 0, title = '';
+  const flush = t => {if (cur.length) {secs.push(cur.join('')); toc.push({t: t || 'Часть ' + (secs.length), i: secs.length - 1}); cur = []; n = 0}};
+  const lines = txt.replace(/\r/g, '').split('\n'); let para = [];
+  const push = () => {if (para.length) {cur.push(`<p data-p="${n++}">${esc(para.join(' ').trim())}</p>`); para = []; if (cur.length >= 60) flush(title)}};
+  for (const L of lines) {
+    const t = L.trim();
+    const hm = kind === 'md' && t.match(/^(#{1,4})\s+(.*)$/);
+    if (hm) {push(); if (hm[1].length <= 2) {flush(title); title = hm[2].slice(0, 80)} cur.push(`<h${hm[1].length + 1} data-p="${n++}">${esc(hm[2])}</h${hm[1].length + 1}>`); continue}
+    if (/^(глава|chapter|часть|книга|псалом)\s+[\dIVXLCивх]+/i.test(t) && t.length < 60) {push(); flush(title); title = t; cur.push(`<h3 data-p="${n++}">${esc(t)}</h3>`); continue}
+    if (!t) push(); else para.push(t);
+  }
+  push(); flush(title); return {title: '', author: '', secs: secs.length ? secs : ['<p data-p="0"></p>'], toc};
+}
+async function rdParse(name, buf) {
+  const ext = (name.match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase() || '';
+  const u8 = new Uint8Array(buf);
+  const text = () => {try {return new TextDecoder('utf-8', {fatal: true}).decode(u8)} catch {return new TextDecoder('windows-1251').decode(u8)}};
+  if (ext === 'epub') return rdEpub(buf);
+  if (ext === 'fb2') return rdFb2(buf);
+  if (ext === 'docx') return rdDocx(buf);
+  if (ext === 'pdf') return rdPdf(buf);
+  if (ext === 'zip' && /\.fb2\.zip$/i.test(name)) {const z = await JSZip.loadAsync(buf); const f = Object.keys(z.files).find(n => /\.fb2$/i.test(n)); return rdFb2(await z.file(f).async('arraybuffer'))}
+  if (ext === 'html' || ext === 'htm' || ext === 'xhtml') {const d = rdParseHtml(text()); const h = rdClean(d.body); return {title: d.title || '', author: '', secs: [h], toc: [{t: d.title || 'Документ', i: 0}]}}
+  if (ext === 'rtf') return rdTxt(text().replace(/\\par[d]?/g, '\n').replace(/\\'([0-9a-f]{2})/gi, (m, h) => new TextDecoder('windows-1251').decode(new Uint8Array([parseInt(h, 16)]))).replace(/\\u(-?\d+)\??/g, (m, c) => String.fromCharCode(c < 0 ? +c + 65536 : +c)).replace(/\{\\\*[^}]*\}/g, '').replace(/\\[a-z]+-?\d* ?/gi, '').replace(/[{}]/g, ''), 'txt');
+  if (ext === 'md' || ext === 'markdown') return rdTxt(text(), 'md');
+  return rdTxt(text(), 'txt');
+}
+
+/* --- библиотека --- */
+const RD_KIND = n => (n.match(/\.([a-z0-9]+)$/i) || [, 'txt'])[1].toUpperCase();
+async function rdAdd(file) {
+  try {
+    toast('Читаю «' + file.name + '»…', 8000);
+    const buf = await file.arrayBuffer(); const p = await rdParse(file.name, buf.slice(0));
+    const id = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    await idb.set('kv', 'book:' + id, buf); await idb.set('kv', 'bookp:' + id, p);
+    RD.books.unshift({id, title: p.title || file.name.replace(/\.[^.]+$/, ''), author: p.author || '', kind: RD_KIND(file.name), size: file.size, added: Date.now(), secs: p.secs.length, last: {s: 0, y: 0}}); rdSave(); toast('Добавлено');
+  } catch (e) {console.error(e); toast('Не удалось открыть: ' + (e.message || e), 5000)}
+}
+function rdRoot() {
+  let r = $('#rd'); if (r) return r;
+  r = document.createElement('div'); r.id = 'rd'; r.innerHTML = '<div class="rdh"></div><div class="rdb"></div><div class="rdsel hid"></div><div class="rdpop hid"></div>';
+  document.body.appendChild(r); return r;
+}
+function openReader() {rdLibrary()}
+function rdClose() {$('#rd')?.remove(); document.removeEventListener('selectionchange', rdSelChange); RD.cur = null}
+function rdLibrary() {
+  const r = rdRoot(); RD.cur = null;
+  r.querySelector('.rdh').innerHTML = `<button class="rdx" data-rd="close" aria-label="Закрыть">${ic('rdleft')}</button><b class="rdt">Читалка</b><label class="rdadd">${ic('plus')} Добавить<input type="file" id="rdFile" hidden multiple accept=".epub,.fb2,.docx,.pdf,.txt,.md,.markdown,.html,.htm,.xhtml,.rtf,.zip"></label>`;
+  const bs = RD.books;
+  r.querySelector('.rdb').innerHTML = bs.length ? `<div class="rdlib">${bs.map(b => `<div class="rdbk" data-rd="open" data-id="${b.id}"><div class="rdcov">${esc(b.kind)}</div><div class="rdinf"><b>${esc(b.title)}</b><span>${esc(b.author || '')}</span><span class="rdprog"><i style="width:${Math.round(100 * ((b.last?.s || 0) + (b.last?.f || 0)) / Math.max(1, b.secs))}%"></i></span></div><button class="rdmore" data-rd="del" data-id="${b.id}" aria-label="Удалить">${ic('rdtrash')}</button></div>`).join('')}</div>` : `<div class="rdempty">${ic('lib')}<h3>Здесь будут ваши книги</h3><p>Форматы: EPUB, FB2, DOCX, PDF, TXT, MD, HTML, RTF.<br>Можно выделять текст, красить и писать заметки.</p></div>`;
+  r.querySelector('#rdFile').onchange = async e => {for (const f of e.target.files) await rdAdd(f); rdLibrary()};
+}
+async function rdOpen(id) {
+  const meta = RD.books.find(b => b.id === id); if (!meta) return;
+  let p = await idb.get('kv', 'bookp:' + id);
+  if (!p) {const buf = await idb.get('kv', 'book:' + id); if (!buf) {toast('Файл книги не найден, добавьте её снова'); return} p = await rdParse(meta.title + '.' + meta.kind.toLowerCase(), buf); await idb.set('kv', 'bookp:' + id, p)}
+  RD.cur = {id, meta, p, s: Math.min(meta.last?.s || 0, p.secs.length - 1), ann: rdAnn(id)}; rdView(true);
+  document.addEventListener('selectionchange', rdSelChange);
+}
+function rdView(restore) {
+  const r = rdRoot(), c = RD.cur; if (!c) return;
+  r.querySelector('.rdh').innerHTML = `<button class="rdx" data-rd="lib" aria-label="К библиотеке">${ic('rdleft')}</button><b class="rdt">${esc(c.meta.title)}</b><button data-rd="toc" aria-label="Оглавление">${ic('menu')}</button><button data-rd="find" aria-label="Поиск">${ic('search')}</button><button data-rd="notes" aria-label="Заметки">${ic('note')}</button><button data-rd="fs" aria-label="Шрифт">${ic('fsz')}</button>`;
+  const b = r.querySelector('.rdb'); b.className = 'rdb read'; b.style.setProperty('--rfs', RD.fs + 'px');
+  b.innerHTML = `<article class="rdtxt">${c.p.secs[c.s]}</article><div class="rdnav"><button data-rd="prev" ${c.s ? '' : 'disabled'}>${ic('rdleft')} Назад</button><span>${c.s + 1} / ${c.p.secs.length}</span><button data-rd="next" ${c.s < c.p.secs.length - 1 ? '' : 'disabled'}>Дальше ${ic('rdright')}</button></div>`;
+  rdApply(); b.scrollTop = restore && c.meta.last?.s === c.s ? (c.meta.last.y || 0) : 0;
+  b.onscroll = () => {clearTimeout(b._t); b._t = setTimeout(() => {c.meta.last = {s: c.s, y: b.scrollTop, f: b.scrollTop / Math.max(1, b.scrollHeight - b.clientHeight)}; rdSave()}, 400)};
+}
+function rdGo(s) {const c = RD.cur; if (!c || s < 0 || s >= c.p.secs.length) return; c.s = s; c.meta.last = {s, y: 0, f: 0}; rdSave(); rdView(false); rdHideSel()}
+
+/* --- подсветки и заметки --- */
+const RD_COL = ['#ffe36b', '#9be08a', '#ff9fb4', '#8fd3ff'];
+function rdApply() {
+  const c = RD.cur, art = $('#rd .rdtxt'); if (!c || !art) return;
+  for (const h of c.ann.hl.filter(h => h.s === c.s)) {
+    const el = art.querySelector(`[data-p="${h.p}"]`); if (!el) continue;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let pos = 0, node; const segs = [];
+    while ((node = walker.nextNode())) {const len = node.nodeValue.length, s = Math.max(h.a, pos), e = Math.min(h.b, pos + len); if (e > s) segs.push([node, s - pos, e - pos]); pos += len}
+    for (const [nd, a, b] of segs.reverse()) {const rg = document.createRange(); rg.setStart(nd, a); rg.setEnd(nd, b); const m = document.createElement('mark'); m.className = 'rdhl'; m.dataset.h = h.id; m.style.background = RD_COL[h.c] + 'aa'; if (h.note) m.classList.add('hasn'); rg.surroundContents(m)}
+  }
+}
+function rdOffsets(range) {
+  const art = $('#rd .rdtxt'); const out = [];
+  const paras = [...art.querySelectorAll('[data-p]')].filter(p => range.intersectsNode(p));
+  for (const p of paras) {
+    const pr = document.createRange(); pr.selectNodeContents(p);
+    const st = range.compareBoundaryPoints(Range.START_TO_START, pr) > 0 ? range.startContainer : pr.startContainer, so = range.compareBoundaryPoints(Range.START_TO_START, pr) > 0 ? range.startOffset : pr.startOffset;
+    const en = range.compareBoundaryPoints(Range.END_TO_END, pr) < 0 ? range.endContainer : pr.endContainer, eo = range.compareBoundaryPoints(Range.END_TO_END, pr) < 0 ? range.endOffset : pr.endOffset;
+    const a = document.createRange(); a.setStart(p, 0); a.setEnd(st, so); const b = document.createRange(); b.setStart(p, 0); b.setEnd(en, eo);
+    // textContent длина без учёта <mark>: считаем по текстовым узлам — совпадает с textContent
+    const A = a.toString().length, B = b.toString().length; if (B > A) out.push({p: +p.dataset.p, a: A, b: B, txt: p.textContent.slice(A, B)});
+  }
+  return out;
+}
+let rdSelT;
+function rdSelChange() {
+  clearTimeout(rdSelT); rdSelT = setTimeout(() => {
+    const sel = getSelection(); if (!RD.cur) return;
+    if (!sel || sel.isCollapsed || !sel.rangeCount || !$('#rd .rdtxt')?.contains(sel.anchorNode)) {if (!RD.keep) rdHideSel(); return}
+    RD.sel = {range: sel.getRangeAt(0).cloneRange()}; rdShowSel(null);
+  }, 220);
+}
+function rdShowSel(hid) {
+  const bar = $('#rd .rdsel'); bar.classList.remove('hid');
+  bar.innerHTML = RD_COL.map((c, i) => `<button class="rdcol" data-rd="hl" data-c="${i}" style="background:${c}" aria-label="Выделить"></button>`).join('') + `<button data-rd="note">${ic('note')}<span>Заметка</span></button><button data-rd="copy">${ic('rdcopy')}<span>Копировать</span></button>${hid ? `<button data-rd="unhl" data-h="${hid}">${ic('rdtrash')}<span>Убрать</span></button>` : ''}`;
+  bar.dataset.h = hid || '';
+}
+function rdHideSel() {$('#rd .rdsel')?.classList.add('hid'); $('#rd .rdpop')?.classList.add('hid'); RD.sel = null; RD.keep = false}
+function rdAddHl(colour, note) {
+  const c = RD.cur; if (!RD.sel) return; const offs = rdOffsets(RD.sel.range); if (!offs.length) return; const g = 'h' + Date.now().toString(36);
+  offs.forEach((o, i) => c.ann.hl.push({id: g + '_' + i, g, s: c.s, p: o.p, a: o.a, b: o.b, c: colour, txt: o.txt, note: i === 0 ? note || '' : '', t: Date.now()}));
+  rdAnnSave(c.id, c.ann); getSelection().removeAllRanges(); RD.sel = null; const y = $('#rd .rdb').scrollTop; rdView(false); $('#rd .rdb').scrollTop = y; rdHideSel();
+}
+function rdNoteDialog(init, onSave) {
+  const pop = $('#rd .rdpop'); pop.classList.remove('hid'); RD.keep = true;
+  pop.innerHTML = `<b>Заметка</b><textarea rows="5" placeholder="Ваша мысль…">${esc(init || '')}</textarea><div class="rdrow"><button data-rd="pcancel" class="sec">Отмена</button><button data-rd="psave">Сохранить</button></div>`;
+  const ta = pop.querySelector('textarea'); setTimeout(() => ta.focus(), 50);
+  pop.querySelector('[data-rd="psave"]').onclick = () => {const v = ta.value.trim(); pop.classList.add('hid'); RD.keep = false; onSave(v)};
+  pop.querySelector('[data-rd="pcancel"]').onclick = () => {pop.classList.add('hid'); RD.keep = false};
+}
+function rdToc() {
+  const c = RD.cur; const pop = $('#rd .rdpop'); pop.classList.remove('hid');
+  pop.innerHTML = `<b>Оглавление</b><div class="rdlist">${c.p.toc.map(t => `<button data-rd="sec" data-i="${t.i}" class="${t.i === c.s ? 'on' : ''}">${esc(t.t)}</button>`).join('')}</div><div class="rdrow"><button data-rd="pcancel" class="sec">Закрыть</button></div>`;
+  pop.querySelector('[data-rd="pcancel"]').onclick = () => pop.classList.add('hid');
+}
+function rdFind() {
+  const c = RD.cur; const pop = $('#rd .rdpop'); pop.classList.remove('hid');
+  pop.innerHTML = `<b>Поиск по книге</b><input type="search" placeholder="Слово или фраза" autofocus><div class="rdlist"></div><div class="rdrow"><button data-rd="pcancel" class="sec">Закрыть</button></div>`;
+  const inp = pop.querySelector('input'), list = pop.querySelector('.rdlist'); setTimeout(() => inp.focus(), 50);
+  pop.querySelector('[data-rd="pcancel"]').onclick = () => pop.classList.add('hid');
+  inp.oninput = () => {
+    const q = inp.value.trim().toLowerCase(); if (q.length < 2) {list.innerHTML = ''; return}
+    const res = []; c.p.secs.forEach((h, si) => {const t = rdText(h); let i = -1, n = 0; const low = t.toLowerCase(); while ((i = low.indexOf(q, i + 1)) > -1 && n < 5 && res.length < 80) {res.push([si, t.slice(Math.max(0, i - 40), i + q.length + 60), i]); n++}});
+    list.innerHTML = res.map(([si, sn]) => `<button data-rd="sec" data-i="${si}"><small>${si + 1}</small> ${esc(sn)}</button>`).join('') || '<p>Ничего не найдено</p>';
+  };
+}
+function rdNotesList() {
+  const c = RD.cur; const pop = $('#rd .rdpop'); pop.classList.remove('hid');
+  const list = c.ann.hl.slice().sort((a, b) => a.s - b.s || a.p - b.p || a.a - b.a);
+  pop.innerHTML = `<b>Выделения и заметки (${list.length})</b><div class="rdlist">${list.map(h => `<button data-rd="sec" data-i="${h.s}" data-p="${h.p}"><i class="rdsw" style="background:${RD_COL[h.c]}"></i> ${esc(h.txt.slice(0, 140))}${h.note ? `<em>${esc(h.note)}</em>` : ''}</button>`).join('') || '<p>Пока пусто. Выделите текст, и появится панель.</p>'}</div><div class="rdrow"><button data-rd="exp" class="sec">Экспорт</button><button data-rd="pcancel">Закрыть</button></div>`;
+  pop.querySelector('[data-rd="pcancel"]').onclick = () => pop.classList.add('hid');
+}
+function rdExport() {
+  const c = RD.cur; const L = [`# ${c.meta.title}`, c.meta.author, ''];
+  for (const h of c.ann.hl.slice().sort((a, b) => a.s - b.s || a.p - b.p || a.a - b.a)) {L.push(`> ${h.txt}`); if (h.note) L.push('', h.note); L.push('')}
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([L.join('\n')], {type: 'text/markdown'})); a.download = c.meta.title.replace(/[^\p{L}\p{N} _-]/gu, '') + '-заметки.md'; a.click();
+}
+
+document.addEventListener('click', async e => {
+  const t = e.target.closest('#rd [data-rd], #rd .rdhl'); if (!t) return;
+  if (t.classList?.contains('rdhl')) {const h = RD.cur.ann.hl.find(x => x.id === t.dataset.h); if (h) {RD.keep = true; RD.sel = null; rdShowSel(h.id); if (h.note) {const pop = $('#rd .rdpop'); pop.classList.remove('hid'); pop.innerHTML = `<b>Заметка</b><p>${esc(h.note)}</p><div class="rdrow"><button data-rd="pcancel" class="sec">Закрыть</button><button data-rd="editn" data-h="${h.id}">Изменить</button></div>`; pop.querySelector('[data-rd="pcancel"]').onclick = () => pop.classList.add('hid')}} return}
+  const a = t.dataset.rd, c = RD.cur;
+  switch (a) {
+    case 'close': rdClose(); break;
+    case 'lib': rdHideSel(); rdLibrary(); document.removeEventListener('selectionchange', rdSelChange); break;
+    case 'open': rdOpen(t.dataset.id); break;
+    case 'del': e.stopPropagation(); if (confirm('Удалить книгу и все её заметки?')) {const id = t.dataset.id; RD.books = RD.books.filter(b => b.id !== id); rdSave(); await idb.del('kv', 'book:' + id); await idb.del('kv', 'bookp:' + id); try {localStorage.removeItem('slovo.bkann:' + id)} catch {} rdLibrary()} break;
+    case 'prev': rdGo(c.s - 1); break; case 'next': rdGo(c.s + 1); break;
+    case 'toc': rdToc(); break; case 'find': rdFind(); break; case 'notes': rdNotesList(); break;
+    case 'sec': {const i = +t.dataset.i, p = t.dataset.p; $('#rd .rdpop').classList.add('hid'); rdGo(i); if (p != null) setTimeout(() => $(`#rd [data-p="${p}"]`)?.scrollIntoView({block: 'center'}), 50); break}
+    case 'fs': RD.fs = RD.fs >= 28 ? 14 : RD.fs + 2; LS.set('rdfs', RD.fs); $('#rd .rdb').style.setProperty('--rfs', RD.fs + 'px'); toast('Размер ' + RD.fs); break;
+    case 'hl': rdAddHl(+t.dataset.c, ''); break;
+    case 'note': {const hid = $('#rd .rdsel').dataset.h; if (hid) {const h = c.ann.hl.find(x => x.id === hid); rdNoteDialog(h.note, v => {h.note = v; rdAnnSave(c.id, c.ann); const y = $('#rd .rdb').scrollTop; rdView(false); $('#rd .rdb').scrollTop = y; rdHideSel()})} else if (RD.sel) {const keep = RD.sel; rdNoteDialog('', v => {RD.sel = keep; rdAddHl(0, v)})} break}
+    case 'editn': {const h = c.ann.hl.find(x => x.id === t.dataset.h); rdNoteDialog(h.note, v => {h.note = v; rdAnnSave(c.id, c.ann); const y = $('#rd .rdb').scrollTop; rdView(false); $('#rd .rdb').scrollTop = y; rdHideSel()}); break}
+    case 'copy': {const txt = RD.sel ? RD.sel.range.toString() : (c.ann.hl.find(x => x.id === $('#rd .rdsel').dataset.h)?.txt || ''); try {await navigator.clipboard.writeText(txt); toast('Скопировано')} catch {toast('Не удалось скопировать')} rdHideSel(); break}
+    case 'unhl': {const h = c.ann.hl.find(x => x.id === t.dataset.h); c.ann.hl = c.ann.hl.filter(x => x.g !== h?.g); rdAnnSave(c.id, c.ann); const y = $('#rd .rdb').scrollTop; rdView(false); $('#rd .rdb').scrollTop = y; rdHideSel(); break}
+    case 'exp': rdExport(); break;
+  }
+}, true);
 /* ---------------- рабочая область: окна как в MyBible MP ---------------- */
 const WT = {bible: 'Библия', cm: 'Комментарии', dic: 'Словарь', nt: 'Заметки'};
 Object.assign(ICON, {more: '<circle cx="12" cy="5" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="19" r="1.7" fill="currentColor"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/>', check: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', star: '<path d="m12 3.5 2.6 5.5 6 .7-4.4 4.1 1.2 6-5.4-3-5.4 3 1.2-6L3.4 9.7l6-.7z"/>'});
@@ -606,7 +931,7 @@ function render() {
 }
 
 /* ---------------- верхняя панель и меню-сетка как в MyBible ---------------- */
-const GRID = [['act:prev', 'Предыд. глава', 'left'], ['act:next', 'Следующ. глава', 'right'], ['panel:notes', 'Закладки', 'bm'], ['addwin:dic', 'Окно словаря', 'dict'], ['addwin:cm', 'Окно коммент.', 'chat'], ['addwin:bible', 'Окно Библии', 'book'], ['panel:search', 'Поиск', 'search'], ['panel:show', 'Показ...', 'check'], ['panel:rec', 'Диктофон', 'mic'], ['panel:mods', 'Модули', 'dl'], ['panel:settings', 'Настройки', 'gear'], ['panel:styles', 'Темы: стили и размеры', 'style'], ['panel:about', 'О программе', 'info']];
+const GRID = [['act:prev', 'Предыд. глава', 'left'], ['act:next', 'Следующ. глава', 'right'], ['panel:notes', 'Закладки', 'bm'], ['act:reader', 'Читалка', 'lib'], ['addwin:dic', 'Окно словаря', 'dict'], ['addwin:cm', 'Окно коммент.', 'chat'], ['addwin:bible', 'Окно Библии', 'book'], ['panel:search', 'Поиск', 'search'], ['panel:show', 'Показ...', 'check'], ['panel:rec', 'Диктофон', 'mic'], ['panel:mods', 'Модули', 'dl'], ['panel:settings', 'Настройки', 'gear'], ['panel:styles', 'Темы: стили и размеры', 'style'], ['panel:about', 'О программе', 'info']];
 function renderTb() {
   const w0 = S.win.find(w => w.t === 'bible'); const m = S.mods.get(w0?.m); const {b, c} = S.pos; const sel = S.sel;
   const nb = S.win.filter(w => w.t === 'bible').length;
@@ -1073,6 +1398,7 @@ document.addEventListener('click', async e => {
     case 'hback': {const p = S.hist?.pop(); if (p) {(S.fwd ||= []).push({...S.pos}); S.pos = {b: p.b, c: p.c}; S.sel = null; persist(); render()} break}
     case 'more': showPop(t, `<b>Ещё</b><div class="pm"><button data-panel="layout">Расположение окон</button><button data-panel="ai">ИИ (Gemini)</button><button data-panel="sync">Облачная синхронизация</button><button data-panel="notes">Аннотации и заметки</button><button data-panel="data">Экспорт и импорт данных</button></div>`); break;
     case 'colreset': S.set.col = {}; saveSet(); applyStyle(); renderPanel(); break;
+    case 'reader': S.gm = false; renderTb(); openReader(); break;
     case 'prev': step(-1, t.closest('.win')?.dataset.w); break; case 'next': step(1, t.closest('.win')?.dataset.w); break;
     case 'books': S.navWin = d.nw || null; bookPicker(); break;
     case 'par': {const ws = bibleWins(); if (ws.length > 1) S.win = S.win.filter(w => w.id !== ws[ws.length - 1].id); else if (ws[0]) {const f = S.mods.get(ws[0].m); const alt = bibles().find(x => x.id !== f.id && x.lang === f.lang && !x.words) || bibles().find(x => x.id !== f.id && !x.words) || bibles().find(x => x.id !== f.id) || f; S.win.splice(S.win.indexOf(ws[0]) + 1, 0, {id: uid(), t: 'bible', m: alt.id})} saveWin(); render(); break}
