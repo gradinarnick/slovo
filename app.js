@@ -54,7 +54,7 @@ const saveSet = () => LS.set('set2', S.set);
 
 /* ---------------- SQLite ---------------- */
 let SQL;
-const sqlReady = (async () => {SQL = await initSqlJs({locateFile: f => f})})();
+const sqlReady = (async () => {SQL = await initSqlJs({locateFile: f => "https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/" + f})})();
 const DBS = new Map();
 async function db(id) {
   if (DBS.has(id)) return DBS.get(id);
