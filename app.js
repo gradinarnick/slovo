@@ -655,7 +655,7 @@ async function renderBible(w, body) {
   const cls = `txt ${S.set.showVn ? '' : 'nonum'} ${S.set.ital ? '' : 'noital'} ${m.rtl ? 'he' : ''} ${S.set.strong ? '' : 'hideS'} ${S.set.morph ? '' : 'hideM'} ${S.set.vnl ? 'vnl' : ''} ${S.set.jred ? '' : 'nored'}`;
   const vc = v => {const x = S.notes.get(nkey(b, c, v)); return `v${x?.text ? ' hasnote' : ''}${x?.bm ? ' bm' : ''}${x?.color ? ' hl' + x.color : ''}`};
   const html = `<div class="${cls}">${S.set.showCh ? `<h3 class="ct" style="${S.set.bcol ? '--bc:' + bcolor(b) : ''}">${esc(bkName(b, m))} ${c}</h3>` : ''}`
-    + rows.map(r => `${S.set.showSh ? (sh[r.verse] || []).map(t => `<div class="sh">${esc(plain(t))}</div>`).join('') : ''}<span class="${vc(r.verse)}" data-v="${r.verse}"><span class="vn">${r.verse}</span>${words && words[r.verse] ? `<span class="il">${words[r.verse].map(x => `<span class="iw" data-strong="${esc(x.strong)}"><b>${esc(x.word)}</b><i>${esc(x.gloss)}</i><small>${esc(x.strong)} ${esc(x.morph)}</small></span>`).join('')}</span>` : words && words[r.verse] && S.set.tapWord ? words[r.verse].map(x => `<span class="tw" data-strong="${esc(x.strong)}">${esc(x.word)}${S.set.strong ? `<sup class="tws">${esc(x.strong)}</sup>` : ''}</span>`).join(' ') : verseHtml(r.text)}${cmk.set.has(r.verse) ? `<sup class="cmk">${esc(cmk.ab || 'К')}</sup>` : ''}${xc[r.verse] ? ` <span class="xm" data-xr="${r.verse}">[⇅&#8201;${xc[r.verse]}]</span>` : ''}${S.set.showPen !== false ? `&#8288;<button class="pen" data-pen="${r.verse}" aria-label="Выделить стих">${ic('pen')}</button>` : ''}</span> `).join('')
+    + rows.map(r => `${S.set.showSh ? (sh[r.verse] || []).map(t => `<div class="sh">${esc(plain(t))}</div>`).join('') : ''}<span class="${vc(r.verse)}" data-v="${r.verse}"><span class="vn">${r.verse}</span>${words && words[r.verse] ? `<span class="il">${words[r.verse].map(x => `<span class="iw" data-strong="${esc(x.strong)}"><b>${esc(x.word)}</b><i>${esc(x.gloss)}</i><small>${esc(x.strong)} ${esc(x.morph)}</small></span>`).join('')}</span>` : words && words[r.verse] && S.set.tapWord ? words[r.verse].map(x => `<span class="tw" data-strong="${esc(x.strong)}">${esc(x.word)}${S.set.strong ? `<sup class="tws">${esc(x.strong)}</sup>` : ''}</span>`).join(' ') : verseHtml(r.text)}${cmk.set.has(r.verse) ? `<sup class="cmk">${esc(cmk.ab || 'К')}</sup>` : ''}${xc[r.verse] ? ` <span class="xm" data-xr="${r.verse}">[⇅&#8201;${xc[r.verse]}]</span>` : ''}${S.set.showPen !== false ? `&#8288;<button class="pen" data-pen="${r.verse}" aria-label="Выделить стих"></button>` : ''}</span> `).join('')
     + `</div><div class="chnav"><button data-act="prev">${ic('left')} Назад</button><span class="muted">${c} / ${n}</span><button data-act="next">Дальше ${ic('right')}</button></div>`;
   const st = body.scrollTop; body.innerHTML = html; body.dataset.key = key;
   if (sameCh) body.scrollTop = st; else if (S.scrollTo) body.querySelector(`[data-v="${S.scrollTo}"]`)?.scrollIntoView({block: 'center'}); else body.scrollTop = 0;
@@ -1154,17 +1154,14 @@ function syncTo(src, dst) {
   dst._set = y; dst.scrollTop = y;
 }
 function bindSync(body, w) {
-  if (body._sync) return; body._sync = true; let raf = 0;
+  if (body._sync) return; body._sync = true;
   body.addEventListener('scroll', () => {
     if (body._set != null && Math.abs(body.scrollTop - body._set) < 2) {body._set = null; return}
-    if (raf) return;
-    raf = requestAnimationFrame(() => {
-      raf = 0; const P = winPos(w);
-      for (const o of bibleWins()) {
-        if (o.id === w.id) continue; const Q = winPos(o); if (Q.b !== P.b || Q.c !== P.c) continue;
-        const ob = document.querySelector(`.win[data-w="${o.id}"] .wb`); if (ob) syncTo(body, ob);
-      }
-    });
+    const P = winPos(w);
+    for (const o of bibleWins()) {
+      if (o.id === w.id) continue; const Q = winPos(o); if (Q.b !== P.b || Q.c !== P.c) continue;
+      const ob = (o._wb && o._wb.isConnected) ? o._wb : (o._wb = document.querySelector(`.win[data-w="${o.id}"] .wb`)); if (ob) syncTo(body, ob);
+    }
   }, {passive: true});
 }
 

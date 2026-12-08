@@ -41,7 +41,7 @@ a{color:var(--acc)}
 #ws:not(.multi) .wh{display:none}
 #ws.multi .win.first>.wh{display:none}
 .pen{display:inline-grid;white-space:nowrap;vertical-align:-3px;width:26px;height:26px;margin-left:4px;border-radius:8px;place-items:center;color:var(--vn);opacity:.6}
-.pen svg{width:17px;height:17px}.pen:active{background:var(--acc2);opacity:1}
+.pen::before{content:'';width:17px;height:17px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20l.8-3.6L16.2 5a2 2 0 0 1 2.8 0l.2.2a2 2 0 0 1 0 2.8L7.6 19.2z'/%3E%3Cpath d='M14.5 6.8l2.7 2.7'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20l.8-3.6L16.2 5a2 2 0 0 1 2.8 0l.2.2a2 2 0 0 1 0 2.8L7.6 19.2z'/%3E%3Cpath d='M14.5 6.8l2.7 2.7'/%3E%3C/svg%3E") center/contain no-repeat}.pen:active{background:var(--acc2);opacity:1}
 .txt .v{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:background .15s}
 .txt .v.press{background:var(--acc2)}
 .pop.dk{background:#444;color:#fff;border-color:#222;padding:0;width:min(560px,94vw);max-height:70vh;border-radius:14px}
@@ -97,7 +97,7 @@ body:has(.swh) .sc-h{display:none}
 .hp.pos{font:600 15px var(--ff)}
 .ht{font-weight:600;font-size:14px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .grow{flex:1}
-.wb{flex:1;overflow:auto;will-change:scroll-position;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.wb{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .pad{padding:12px 14px 60px}
 .empty{grid-column:1/-1;max-width:520px;margin:12vh auto;text-align:center;color:var(--ink2);padding:0 24px}
 .empty h2{font:600 24px/1.2 var(--ff);color:var(--ink);margin:12px 0 8px}
