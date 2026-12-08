@@ -45,12 +45,14 @@ const LS = {get(k, d) {try {const v = localStorage.getItem('slovo.' + k); return
 
 const S = {
   view: 'read', pos: LS.get('pos', {b: 500, c: 1}), main: LS.get('main', 'RST'), par: LS.get('par', []), sel: null,
-  tab: LS.get('tab', 'cm'), set: Object.assign({theme: 'mybible', showPen: true, showCmk: true, poetry: true, fs: 22, lh: 1.5, font: 'Literata', vnl: true, showCh: true, showVn: true, showSh: true, showXr: true, ital: true, tapWord: true, dicAuto: true, col: {}, fav: ['strong', 'tapWord'], jred: true, bcol: false, strong: false, morph: false, gkey: '', gmodel: 'gemini-flash-latest', autoTr: false, cmOff: [], syncDir: 'both', layP: {mode: 'col', per: 2}, layL: {mode: 'row', per: 3}}, LS.get('set2', {})),
+  tab: LS.get('tab', 'cm'), set: Object.assign({theme: 'mybible', showPen: true, showCmk: true, poetry: true, fs: 22, lh: 1.5, font: 'Literata', vnl: true, showCh: true, showVn: true, showSh: true, showXr: true, ital: true, tapWord: true, dicAuto: true, col: {}, fav: ['strong', 'tapWord'], jred: true, bcol: false, strong: false, morph: false, gkey: '', gmodel: 'gemini-flash-latest', autoTr: false, cmOff: [], syncDir: 'both', layP: {mode: 'col', per: 2}, layL: {mode: 'col', per: 2}}, LS.get('set2', {})),
   win: LS.get('win', null), dic: LS.get('dic', 'G26'), panel: null,
   mods: new Map(), // id -> meta {id,type,name,lang,size,info,rtl}
   notes: new Map(LS.get('notes', [])), user: null, ai: LS.get('ai', {}),
 };
 const saveSet = () => LS.set('set2', S.set);
+if (!LS.get('lay3', 0)) {S.set.layL = {mode: 'col', per: 2}; S.set.layP = {mode: 'col', per: 2}; LS.set('lay3', 1); LS.set('set2', S.set)}
+
 
 /* ---------------- SQLite ---------------- */
 let SQL;
@@ -544,8 +546,7 @@ const bibleWins = () => S.win.filter(w => w.t === 'bible');
 const navW = () => S.win.find(w => w.id === S.navWin && w.t === 'bible') || bibleWins()[0];
 function defWins() {
   const bs = bibles(); const rst = bs.find(b => b.id === 'RST')?.id || bs[0]?.id || '';
-  if (innerWidth < 700) return [{id: uid(), t: 'bible', m: rst}];
-  return [{id: uid(), t: 'bible', m: rst}, {id: uid(), t: 'bible', m: bs.find(b => b.id === 'GNT')?.id || ''}, {id: uid(), t: 'cm'}, {id: uid(), t: 'dic'}].filter(w => w.t !== 'bible' || w.m);
+  return [{id: uid(), t: 'bible', m: rst}];
 }
 const saveWin = () => LS.set('win', S.win);
 const portrait = () => innerHeight > innerWidth;
@@ -557,6 +558,7 @@ const bcolor = b => [165, 170, 180, 270, 280, 315, 320, 462, 464, 466, 468, 790]
 /* ---------------- стили оформления ---------------- */
 const STYLES = [
   {id: 'mbtan', name: 'MyBible тёплый', bg: '#e1cdac', bg2: '#d6c19c', bg3: '#cbb58c', ink: '#000000', ink2: '#3a3226', ink3: '#6e6350', line: '#bfa97f', acc: '#2e6fb5', acc2: 'rgba(46,111,181,.22)', jesus: '#a31515', panel: '#d6c19c', tb: '#3a3a3a', vn: '#6b6b6b', head: '#2e7d78', xm: '#3a9a62', nt: '#8c8c8c'},
+  {id: 'mbtan', name: 'Песочный', bg: '#e3cfa9', bg2: '#d9c395', bg3: '#cdb685', ink: '#000000', ink2: '#3d3326', ink3: '#6f624a', line: '#c9b48a', acc: '#2a7f7a', acc2: 'rgba(42,127,122,.25)', jesus: '#b3261e', panel: '#d9c395', tb: '#333333', vn: '#7b7b7b', head: '#2a7f7a', xm: '#3a9a5a', nt: '#6f624a'},
   {id: 'mybible', name: 'Пергамент', bg: '#f7f2cd', bg2: '#efe8b8', bg3: '#e6dfa6', ink: '#000000', ink2: '#3d3a2a', ink3: '#7a7656', line: '#d8d0a0', acc: '#b0832a', acc2: 'rgba(176,131,42,.25)', jesus: '#b3261e', panel: '#efe8b8', tb: '#3a3a3a'},
   {id: 'mbdark', name: 'Чёрный MyBible', dark: 1, bg: '#000000', bg2: '#121212', bg3: '#222222', ink: '#e8e8e8', ink2: '#b0b0b0', ink3: '#7a7a7a', line: '#2a2a2a', acc: '#d4a84a', acc2: 'rgba(212,168,74,.28)', jesus: '#ff8a80', panel: '#101010', tb: '#262626'},
   {id: 'light', name: 'Светлый', bg: '#ffffff', bg2: '#f4f5f8', bg3: '#e9ebf0', ink: '#1b1d22', ink2: '#5b606b', ink3: '#8b909a', line: '#e2e4e9', acc: '#2f54c9', acc2: '#e6ecfb', jesus: '#b3261e', panel: '#f7f8fa'},
@@ -629,7 +631,7 @@ async function renderWin(w, i) {
   const wbtn = `<button class="hb wtype" data-wmenu="${w.id}" title="Окно: ${WT[w.t]}">${ic(WICON[w.t])}</button>`;
   if (w.t === 'bible') {
     const m = S.mods.get(w.m); const P = winPos(w); el.classList.toggle('first', w === bibleWins()[0]); h.className = 'wh tbar';
-    h.innerHTML = `<button class="tbm" data-wmod="${w.id}">${esc(abbr(m))}</button><button class="tbg" data-wclose="${w.id}" aria-label="Закрыть окно">=</button><button class="tbr pos" data-act="books" data-nw="${w.id}">${esc(bkShort(P.b, m))} ${P.c}${sel && sel.b === P.b && sel.c === P.c ? ':' + sel.v : ''}</button><button data-panel="search" aria-label="Поиск">${ic('search')}</button><button data-act="hback" aria-label="Назад">${ic('hist')}</button><button data-wmenu="${w.id}" aria-label="Ещё">${ic('more')}</button>`;
+    h.innerHTML = `<button class="tbm" data-wmod="${w.id}">${esc(abbr(m))}</button><button class="tbg" data-wclose="${w.id}" aria-label="Закрыть окно">=</button><button class="tbr pos" data-act="books" data-nw="${w.id}">${esc(bkShort(P.b, m))} ${P.c}${sel && sel.b === P.b && sel.c === P.c ? ':' + sel.v : ''}</button><button data-panel="search" aria-label="Поиск">${ic('search')}</button><button data-act="hback" aria-label="Назад">${ic('hist')}</button>${innerWidth >= 900 ? `<button data-act="hfwd" aria-label="Вперёд" ${S.fwd?.length ? '' : 'class="off"'}>${ic('fwd')}</button>` : ''}<button data-wmenu="${w.id}" aria-label="Ещё">${ic('more')}</button>`;
     await renderBible(w, body); bindSync(body, w);
   } else {
     const ref = sel ? refStr(sel.b, sel.c, sel.v) : ''; h.className = 'wh'; el.classList.remove('first');
@@ -653,7 +655,7 @@ async function renderBible(w, body) {
   const cls = `txt ${S.set.showVn ? '' : 'nonum'} ${S.set.ital ? '' : 'noital'} ${m.rtl ? 'he' : ''} ${S.set.strong ? '' : 'hideS'} ${S.set.morph ? '' : 'hideM'} ${S.set.vnl ? 'vnl' : ''} ${S.set.jred ? '' : 'nored'}`;
   const vc = v => {const x = S.notes.get(nkey(b, c, v)); return `v${x?.text ? ' hasnote' : ''}${x?.bm ? ' bm' : ''}${x?.color ? ' hl' + x.color : ''}`};
   const html = `<div class="${cls}">${S.set.showCh ? `<h3 class="ct" style="${S.set.bcol ? '--bc:' + bcolor(b) : ''}">${esc(bkName(b, m))} ${c}</h3>` : ''}`
-    + rows.map(r => `${S.set.showSh ? (sh[r.verse] || []).map(t => `<div class="sh">${esc(plain(t))}</div>`).join('') : ''}<span class="${vc(r.verse)}" data-v="${r.verse}"><span class="vn">${r.verse}</span>${words && words[r.verse] ? `<span class="il">${words[r.verse].map(x => `<span class="iw" data-strong="${esc(x.strong)}"><b>${esc(x.word)}</b><i>${esc(x.gloss)}</i><small>${esc(x.strong)} ${esc(x.morph)}</small></span>`).join('')}</span>` : words && words[r.verse] && S.set.tapWord ? words[r.verse].map(x => `<span class="tw" data-strong="${esc(x.strong)}">${esc(x.word)}${S.set.strong ? `<sup class="tws">${esc(x.strong)}</sup>` : ''}</span>`).join(' ') : verseHtml(r.text)}${cmk.set.has(r.verse) ? `<sup class="cmk">${esc(cmk.ab || 'К')}</sup>` : ''}${xc[r.verse] ? ` <span class="xm" data-xr="${r.verse}">[⇅&#8201;${xc[r.verse]}]</span>` : ''}${S.set.showPen !== false ? `<button class="pen" data-pen="${r.verse}" aria-label="Выделить стих">${ic('pen')}</button>` : ''}</span> `).join('')
+    + rows.map(r => `${S.set.showSh ? (sh[r.verse] || []).map(t => `<div class="sh">${esc(plain(t))}</div>`).join('') : ''}<span class="${vc(r.verse)}" data-v="${r.verse}"><span class="vn">${r.verse}</span>${words && words[r.verse] ? `<span class="il">${words[r.verse].map(x => `<span class="iw" data-strong="${esc(x.strong)}"><b>${esc(x.word)}</b><i>${esc(x.gloss)}</i><small>${esc(x.strong)} ${esc(x.morph)}</small></span>`).join('')}</span>` : words && words[r.verse] && S.set.tapWord ? words[r.verse].map(x => `<span class="tw" data-strong="${esc(x.strong)}">${esc(x.word)}${S.set.strong ? `<sup class="tws">${esc(x.strong)}</sup>` : ''}</span>`).join(' ') : verseHtml(r.text)}${cmk.set.has(r.verse) ? `<sup class="cmk">${esc(cmk.ab || 'К')}</sup>` : ''}${xc[r.verse] ? ` <span class="xm" data-xr="${r.verse}">[⇅&#8201;${xc[r.verse]}]</span>` : ''}${S.set.showPen !== false ? `&#8288;<button class="pen" data-pen="${r.verse}" aria-label="Выделить стих">${ic('pen')}</button>` : ''}</span> `).join('')
     + `</div><div class="chnav"><button data-act="prev">${ic('left')} Назад</button><span class="muted">${c} / ${n}</span><button data-act="next">Дальше ${ic('right')}</button></div>`;
   const st = body.scrollTop; body.innerHTML = html; body.dataset.key = key;
   if (sameCh) body.scrollTop = st; else if (S.scrollTo) body.querySelector(`[data-v="${S.scrollTo}"]`)?.scrollIntoView({block: 'center'}); else body.scrollTop = 0;
