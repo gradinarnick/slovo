@@ -1,0 +1,55 @@
+name: Сборка и публикация
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: data
+        with:
+          path: data
+          key: bible-data-v1
+      - name: Скачать исходные тексты
+        if: steps.data.outputs.cache-hit != 'true'
+        run: bash build/fetch.sh
+      - uses: actions/cache@v4
+        id: mods
+        with:
+          path: site/modules
+          key: modules-${{ hashFiles('build/*.py') }}
+      - name: Собрать модули
+        if: steps.mods.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p site/modules
+          DATA=$PWD/data OUT=$PWD/site/modules python3 build/build.py
+          rm -f site/modules/*.SQLite3
+      - name: Собрать сайт
+        run: |
+          cp index.html app.js config.js sw.js manifest.webmanifest icon.svg site/
+          pip install --quiet cairosvg
+          python3 -c "import cairosvg;[cairosvg.svg2png(url='icon.svg',write_to=f'site/icon-{n}.png',output_width=n,output_height=n) for n in (180,192,512)]"
+          touch site/.nojekyll
+          ls -la site site/modules
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
