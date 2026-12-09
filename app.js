@@ -1453,6 +1453,7 @@ const searchRunOrig = searchRun;
     S.seeding = false;
   }
   render();
+  if (location.hash === '#reader') openReader();
   fb().catch(() => syncState('без синхронизации'));
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude/.test(location.host)) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
