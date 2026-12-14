@@ -1,6 +1,6 @@
 // «Слово» — читалка Библии с модулями MyBible, e-Sword, Zefania, OSIS, BibleQuote, USFM
 import {firebaseConfig} from './config.js';
-const VER = '1.0.0';
+const VER = '1.1.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toast = (t, ms = 2600) => {const e = $('#toast'); e.textContent = t; e.classList.remove('hid'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.add('hid'), ms)};
@@ -1411,7 +1411,7 @@ function pData(B) {
     <p><button class="btn" data-act="exp">${ic('data')} Экспорт данных</button> <label class="btn sec">Импорт данных<input type="file" id="impData" accept=".json" hidden></label></p><div id="expOut"></div></div>`;
   $('#impData').addEventListener('change', async e => {try {const j = JSON.parse(await e.target.files[0].text()); if (j.notes) for (const [k, v] of j.notes) {const l = S.notes.get(k); if (!l || (v.t || 0) > (l.t || 0)) {S.notes.set(k, v); push(k)}} if (j.set) Object.assign(S.set, j.set, {gkey: S.set.gkey || j.set.gkey}); if (j.win) S.win = j.win; LS.set('notes', [...S.notes]); saveSet(); saveWin(); toast('Данные импортированы'); render()} catch (err) {toast('Файл не подошёл: ' + err.message)}});
 }
-function pAbout(B) {B.innerHTML = `<div class="lst"><h3 class="ct">Слово ${VER}</h3><p>Читалка для изучения Библии: окна переводов, оригинал со Стронгом и подстрочником, комментарии, словари, ссылки, заметки, ИИ.</p><p class="muted">Открывает модули MyBible (.SQLite3, .zip), e-Sword (.bblx, .cmtx, .dctx), Zefania XML, OSIS, BibleQuote (.zip), USFM.</p><p class="muted">Встроенные данные: Синодальный перевод и KJV — общественное достояние; греческий и еврейский текст, лексиконы — STEPBible.org (CC BY 4.0); перекрёстные ссылки — OpenBible.info (CC BY).</p></div>`}
+function pAbout(B) {B.innerHTML = `<div class="lst"><h3 class="ct">Слово ${VER}</h3><p>Читалка для изучения Библии: окна переводов, оригинал со Стронгом и подстрочником, комментарии, словари, ссылки, заметки, ИИ.</p><p><b>Новое в 1.1.</b> Импорт текстов BibleWorks (TXT, «Gen 1:1 текст») и Westminster 4.16 в «Модули». Поиск как в BibleWorks: <code>.вера дела</code>, <code>/вера дела</code>, <code>’в начале</code>, маски <code>*</code> и <code>?</code>, ссылки <code>Быт 1:1–3</code>, морфология <code>G26@N-*</code>. Подсказка по синтаксису — в окне поиска.</p><p class="muted">Открывает модули MyBible (.SQLite3, .zip), e-Sword (.bblx, .cmtx, .dctx), Zefania XML, OSIS, BibleQuote (.zip), USFM.</p><p class="muted">Встроенные данные: Синодальный перевод и KJV — общественное достояние; греческий и еврейский текст, лексиконы — STEPBible.org (CC BY 4.0); перекрёстные ссылки — OpenBible.info (CC BY).</p></div>`}
 function pNotes(B) {
   const list = [...S.notes.values()].filter(n => n.text || n.bm || n.color); const f = S.nf || 'all';
   const sh = list.filter(n => f === 'all' || (f === 'bm' && n.bm) || (f === 'nt' && n.text) || (f === 'hl' && n.color)).sort((a, b) => S.nsort === 'bible' ? a.b - b.b || a.c - b.c || a.v - b.v : (b.t || 0) - (a.t || 0));
