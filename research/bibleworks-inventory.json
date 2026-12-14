@@ -1,0 +1,1164 @@
+{
+  "source": "BibleWorks 10",
+  "count": 193,
+  "files": [
+    {
+      "name": "_inetdbg.txt",
+      "id": "1HV1umIUfOWvhH1bja1QpKl10qCDDqO2Q",
+      "size": "1117",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "_ncdbg-netcheck1101.cmd.txt",
+      "id": "1oVXCAGJN4RD1KMD6DTmjSW8-Aw6gefWW",
+      "size": "1118",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "_ncdbg-netcheck1102.cmd.txt",
+      "id": "1SxH_l0iXvXAquyYEr_Aj8afyRpxPCdbK",
+      "size": "636",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bw100base.ini",
+      "id": "1qHiFxBYIA823jEbsvzEtFbGbjR55KlVz",
+      "size": "314",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "netcheck1102.cmd",
+      "id": "1Ge5NL9i7Va5tJZl2NC9Aea6pTObTZKiD",
+      "size": "0",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "netcheck1101.cmd",
+      "id": "1-GrkSVRamgYP4_3g7ry04iNoQ8d5TpPJ",
+      "size": "106",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bw1000.ini",
+      "id": "1k-O8jkVwF8E2AeW4GWpA2YvvRxvhfIe0",
+      "size": "21480",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "EditLast.ini",
+      "id": "1h5HwBc1Aeyy9kxBR1pigcLKr88_4J8ew",
+      "size": "0",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "tabdata.ini",
+      "id": "1-QlUtuYa16arr3f5bBnhFgTZRQjZTPEG",
+      "size": "625",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bweditl.ini",
+      "id": "1PmZtWdHYWEZV4oaGB1KIGqbjl2cHCSPp",
+      "size": "772",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bweditn.ini",
+      "id": "1MMjv6yNWHUGtJJ_FcfwWGSf646VDOBfg",
+      "size": "772",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bweditc.ini",
+      "id": "1KTuYk7XyBbNvubD2uo6-XnGC_7U8GNW5",
+      "size": "772",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwwinsz.dat",
+      "id": "1wfDN_UIUTOoCmh1KS1GF4LgiTd4VcjxR",
+      "size": "1928",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "_EPUBdebug.txt",
+      "id": "11Yjy-CouWSzLfvP6xSj08RvEq_RtQC9_",
+      "size": "542",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "_fontlog.txt",
+      "id": "19EQaSQ7Pue7USRHWKpXttiYD2XZ3WhD6",
+      "size": "19550",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "BW1000.exe",
+      "id": "143emyLafeiHbkkRvOrvH3yrcjfmmbfRA",
+      "size": "11907832",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "BW1000.tlb",
+      "id": "1rOKj-PoMX-C-P0aoIJfQtHNHvKtfI0zS",
+      "size": "4392",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "BW1000.map",
+      "id": "1aEjQAqgxaqDFE4q-ipBGw1bClhX_lvPR",
+      "size": "2281479",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "BW1000.chm",
+      "id": "1SZK57kbbEzLOnC5K4ZYOYFZd61sp-tvH",
+      "size": "14508687",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwupd10.exe",
+      "id": "1U0oRlCTrNHGG3BfGEpjWQcw2wxny3BnV",
+      "size": "122616",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwinstall.dll",
+      "id": "1bwlBb10Qe8vYU_lJD3vS_CEYjeNyTmVp",
+      "size": "2881024",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "HRS32.DLL",
+      "id": "1D8BbACAzaKvuiNVaCt7O_gTkzlZ26092",
+      "size": "147456",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "hrs32.lib",
+      "id": "1cWaCHV174OmTcgTLTT40HpAXq73tPLpi",
+      "size": "7610",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "HTS18.DLL",
+      "id": "1PnAyLATgUoHHmDoPh3fgwSDzdcUV0tQw",
+      "size": "614400",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "TER23.DLL",
+      "id": "16tfNXG2tU4Y43kXx_Wd4a3c9Lzd3Vkes",
+      "size": "1974272",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "BW10VER.ID",
+      "id": "1L4hdVSeAT4vnhKuGWBmATcSmIADi_UnW",
+      "size": "8",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "BwBackup.exe",
+      "id": "1OiEgzJzclv6ETcbrTjuwAxI8rNwU_vBy",
+      "size": "3923704",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "BwRestore.exe",
+      "id": "1p9GBMv0QL8HWimb9QMv-Phs3UDiVFXNu",
+      "size": "3664120",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwupdate.exe",
+      "id": "11qEviY6h0t2TvkqAqpXVLpb2gNaEmsvv",
+      "size": "609528",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "CRCF.EXE",
+      "id": "1ObO2Nju_1ch67SJwco0Y_Vmme2wW24ZG",
+      "size": "100864",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwbits10.dll",
+      "id": "1JRR22ZrKy1Zvk7BEH-AiT7pg0X5iqpRp",
+      "size": "22962688",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "autorun.exe",
+      "id": "1zlgmBLr31wQLPVMiQkP6BwvDwplDCZ4T",
+      "size": "751352",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "BW10_QuickStartGuide.pdf",
+      "id": "12Z7xJWSq30UO9W8qHSzAIRQL1ZBJbrMI",
+      "size": "2009923",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwtranshs.ttf",
+      "id": "1BmXPrNe_O9ogpk_uoAv3KfePxGXJIzfv",
+      "size": "35044",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwheba.ttf",
+      "id": "1297QrYBJZbvEmF0G6ZxDAQweehkYWiRK",
+      "size": "30612",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwlexa.ttf",
+      "id": "1jrnZE518Q9N8oLIkEDX_a0YOptmtSSuD",
+      "size": "58256",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwlexs.ttf",
+      "id": "1jhVhTAgoKNMYE6P4nBssFYIEFoj_Xnc2",
+      "size": "47156",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "InstallBwFonts.exe",
+      "id": "1bNGV5nVdWnOND_B3Ua1GbQlGCech9xkC",
+      "size": "108792",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "HTS17.DLL",
+      "id": "1rFFexU3DipdUlqpHbsoieh_R13RQpMv5",
+      "size": "610304",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "TER22.DLL",
+      "id": "1r1Z-3we1Ejrj697JlHUbw63yMUCKdzoz",
+      "size": "1937408",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwgrk2unicode.txt",
+      "id": "1ghpFLKQwUWF2fAki-faJePXCjjFUP0hD",
+      "size": "4382",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwrestart10.exe",
+      "id": "1OXRnnW_we4ywxaE7NU7iqaxjy_K9xVJF",
+      "size": "104960",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "BWGRKD.ttf",
+      "id": "1NFl5QJ4iuF0XxZJh8aBkAUqv1j9iQysL",
+      "size": "51664",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwgrki.ttf",
+      "id": "1hvLzgRogurDAZ8Wz0KGy8PJ3o2GQKlNE",
+      "size": "35008",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwgrkl.ttf",
+      "id": "1eZBlijM2Sb-5dpbM6K3wdc4TxYfbsOSU",
+      "size": "63576",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwgrkn.ttf",
+      "id": "1Cpf2k_dIKhY5nBZ50AiLDMJ_iU1SPSQf",
+      "size": "63640",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwhebb.ttf",
+      "id": "1dsPhj3Sud_MK33CspVROcdrlFuTuEhuA",
+      "size": "49896",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwhebl.ttf",
+      "id": "1HiGRZ7IkV5og2BpuORZ8b5_Z037w4dO1",
+      "size": "44700",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "register.rtf",
+      "id": "15DQuoJtSOA36cNwrbk6vv6RmVhOI6xZI",
+      "size": "39268",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwcopx.ttf",
+      "id": "1lBpgPCyt945DkjN_hsBqObjVS_CxeMwx",
+      "size": "30492",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "autorun.inf",
+      "id": "1nEKy7f3yFVbaWhgUpmASJl6A764M1A5l",
+      "size": "102",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "ColorChart.bmp",
+      "id": "1AH5VpoN_o0q4JB8Iono5msFmQTLdnONi",
+      "size": "25481334",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwconfig10.exe",
+      "id": "14BayFL7pZGqTqvlfNliszsj1tm3NLlQA",
+      "size": "287872",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "hts15.dll",
+      "id": "1LDIiSh3UI5hR0uhm88bpJA2iv4CjPzb2",
+      "size": "593920",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "ter20.dll",
+      "id": "1AImL1JYX--lFOBkkVbE96zEp9qH1A-oz",
+      "size": "1843200",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "BworksMorphologySira.pdf",
+      "id": "1cjbgNUxIxgaHagH-Wc6SBMmHhCEpOxV7",
+      "size": "4897564",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "access to the gnt 01.18.14.pdf",
+      "id": "14Z2Cm6qlA4KHFM3uPA3nKsNa1XBsKIJV",
+      "size": "1112912",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "access to the gnt 01.18.14.docx",
+      "id": "1qechpQvbp_TVWcmZe-qqMyvCSRL9sqhJ",
+      "size": "9228214",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Verbal Seconds methodology.pdf",
+      "id": "1cf7eakrvbweh3IkM44NYKa8niaJVNm-3",
+      "size": "321110",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Strict Morphology methodology.pdf",
+      "id": "1jT50WM_jKwq_Wp_gzRucDZNxSqH3bMAz",
+      "size": "362111",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "AGNTfrontbackFEB14-original.pdf",
+      "id": "1j4wdOtwRSIE5Kaywx4Y1wfwyqyFuuRND",
+      "size": "993279",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Transforms Lexicon Part 1 Final (01.18.14).pdf",
+      "id": "1106LcBBOvLdlEJE6eOjjIsnKujVPxDRS",
+      "size": "279799",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Transforms Lexicon Part 1 Final (01.18.14).rtf",
+      "id": "1ndrzSy1pLwmr-Nayq5OpYap6HkYB0aDL",
+      "size": "35745219",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "restart_lemmas.txt",
+      "id": "1yNISXVJeISLGKAMV-AttmNxyxZ7FYGNN",
+      "size": "1476",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "BW1000.hhc",
+      "id": "1lJhvdNE5K8ZSBbYdRWtpfprz9bPqEwar",
+      "size": "12494",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "BW1000.HHK",
+      "id": "1TiXQchuSuR3xC6v8Ugy9uqcHcoDKhNFa",
+      "size": "148888",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "uninstall_flash_player.exe",
+      "id": "1VRSwQIJDRkb224x3B1wFqnBFpMtlnuhL",
+      "size": "844464",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "install_flash_player_13_active_x.exe",
+      "id": "1QMaMfHpB0gwm_uloRP_yQhbjaFWVGQgS",
+      "size": "17341616",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "install_flash_player_13_plugin.exe",
+      "id": "1wAR9841GsChOHbrjiGSXC-thw7LK8GHu",
+      "size": "17929904",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Transforms Lexicon Part 2  Final (01.18.14).xls",
+      "id": "1IdjVNS_bnmCeIFs9p8cBfdrKVpMA92bk",
+      "size": "977408",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "SBL_BLit.ttf",
+      "id": "1IM4iGJPxcjt3JC1V8cSNJu24uEMvuXNb",
+      "size": "1595496",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "sqlite3.dll",
+      "id": "1PbgK1td58fEnq2pOh4WJ1uxf_wMgCLKw",
+      "size": "647680",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "GentiumPlus-R.ttf",
+      "id": "1_tywjeEpDNPo01qZB7ZYmp6KswvgKa8J",
+      "size": "1755052",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "GentiumPlus-I.ttf",
+      "id": "1HiIib_anD9yFLUSqAPcgx5iX09odzfeT",
+      "size": "1722080",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "resetup10.exe",
+      "id": "1TmfErMzHaHsSsoPevAX7DjZ6jdPqfrOs",
+      "size": "54912",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "BW1000.idl",
+      "id": "1It876o4u-3ScrCxuwlUKMoI1uOL1Ca0P",
+      "size": "2753",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "morph416.zip",
+      "id": "1II7KM_-HcGhyJr2-gHzK2dVvyDKo2sm5",
+      "size": "5318904",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "MORPH_ReleaseNotes416.html",
+      "id": "1uxSoucPl9_QsLIcrLx8ulJWodWqExDNJ",
+      "size": "261013",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "MORPHmanual416.pdf",
+      "id": "1_QtuW5Fgnqd2gOQP1dmEADVpl6Rb5JCr",
+      "size": "195286",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "WLC_ReleaseNotes416.html",
+      "id": "17_A_EoPz66Jf9yp-OBE9zHvPv2ox58fX",
+      "size": "21680",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "BWMaps.exe",
+      "id": "11BEn5zQtEBsAu6PvwEwNyaPz43GOGAMB",
+      "size": "578648",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "BWMaps.map",
+      "id": "12Z-fzCJ4cbPwUh46vWJ7Ey66QKG8GgVh",
+      "size": "138829",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "check.exe",
+      "id": "1L_-clPCREf2M9Ibqsx_hd2LrHW2kMqmI",
+      "size": "69120",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "netcheck.exe",
+      "id": "1hbyFg1nGG-f2mEE7efZz5s4Zy1eR37e_",
+      "size": "148480",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "SHW32d.pdb",
+      "id": "14BEJUXT3NbZUDDFYfdENrU6eNssc74Z0",
+      "size": "1084416",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "GalSILB.ttf",
+      "id": "19YFXa1J3BVl_E4C3ou3WyIPRlTNKKKtO",
+      "size": "169616",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "GalSILR.ttf",
+      "id": "1foVS0p79orQ3JYiwlRf8-Jcxt4x8_RDz",
+      "size": "142248",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "SBL_grk.ttf",
+      "id": "1bRXtpcO8AjdFQFhIFVAyh-kBNNRnAdnw",
+      "size": "1123080",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "SBL_Hbrw.ttf",
+      "id": "1Pk7xCvfT60fHhrr6m8nwr_clS7f_j-Qe",
+      "size": "315092",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "SILEOT.ttf",
+      "id": "1ORUqSRFg_UxZhDDnimqZUKS6AhYSUH6i",
+      "size": "155584",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "SILEOTSR.ttf",
+      "id": "1yBeXD1vuEpc8Wif1hoSgv0xXGXCI2rKu",
+      "size": "153260",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "resetup.exe",
+      "id": "1vTGwdAvW3i_c-dZvlg2pBfOeMB5h6JOd",
+      "size": "54872",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "BW10net.txt",
+      "id": "1BHMB_0fInL3vQ9mv4thUj0ririfiv2l5",
+      "size": "38",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "SHW32d.DLL",
+      "id": "1wrPK_wWvIcZ6KGC5SACZDKAuzQnOxkr8",
+      "size": "304640",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "BW10_program.ac",
+      "id": "1QEiwvnTmtW0fFDK-NZp6zt78wB0xrg36",
+      "size": "38",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "HTS12.DLL",
+      "id": "1LzNWMoqxlZrN6FZ_WObtRVZZMJvRIiKx",
+      "size": "577573",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "ssce5532.dll",
+      "id": "1jm7vDpWG4_68xUpkKHiDcgqLoGPamAsm",
+      "size": "267728",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "TER17.DLL",
+      "id": "1A-i99P0k8JLG-5jSIHswIUMzgQX7FMwl",
+      "size": "1560576",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Ugaritic.ttf",
+      "id": "12GRwV0oSfrXHMrgwmHCnlfu_tAS6hQKa",
+      "size": "26604",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "EVYOP__.TTF",
+      "id": "1e9IjbHqmgptpqamFr6vX9Z6bSOj1Ieoa",
+      "size": "21424",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Rosetta Stone.ttf",
+      "id": "19bOHkTSXYhT1XW_oPOVzIkDfyT01XMa4",
+      "size": "18952",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Ivory Pomegranate.ttf",
+      "id": "1ZgeMvHOVuJHEB1BBrgnMK0rPbOQU8fDN",
+      "size": "16412",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Samaria Ostraca.ttf",
+      "id": "1dC5aS-xiDKGcUNWxE342PNn7pl6RerVm",
+      "size": "19816",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Archaic Greek.ttf",
+      "id": "1mP0q3bpgvC_Cdav684bAD-Sz6kuMHLhZ",
+      "size": "28124",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Greek Coin.ttf",
+      "id": "18d5kIZ6VwrT7MoCev5V9gR19KMY1a0Oe",
+      "size": "20584",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Nahal Hever Scribe A.ttf",
+      "id": "10BUQrg9F3M4Rbor_mllQUShJEFPxfsZ4",
+      "size": "19720",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Nahal Hever Scribe B.ttf",
+      "id": "10CnL77TJT1WoYkK814QV9TcHWRYI7_r9",
+      "size": "20588",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Papyrus P66.ttf",
+      "id": "1D2GIiRJfTzHmA7JDsCB2tnA_Jp4w9379",
+      "size": "25360",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Papyrus P75.ttf",
+      "id": "10yTc3H5kb7nZP14-zKPUuogAZmkMqZj6",
+      "size": "21652",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Sinaiticus.ttf",
+      "id": "13F2puC4tBO6rDON-SwyRGT-SXO9BFNrx",
+      "size": "20456",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Theodotus.ttf",
+      "id": "1TpfuNmMFD_509up5sIDee2DNbsjfaU9g",
+      "size": "20684",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Washingtonensis.ttf",
+      "id": "1gjXvZLQoRt2SR3L93VXHrDp7SaNDkFnp",
+      "size": "19844",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Hebrew Seals.ttf",
+      "id": "1tQuohoWtknrtc5QgXaAKHwuW1dFB2rkN",
+      "size": "23756",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Izbet Sartah.ttf",
+      "id": "1NNCR_I2GC-L8euM5t7ttS5pjCQylE8ia",
+      "size": "18364",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Moabite Stone.ttf",
+      "id": "1pTb36PNEhj8AIXd2-WpHylor3GR9IOfP",
+      "size": "19828",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "PaleoHebrew.ttf",
+      "id": "1TLsB5lMOpvu_jiLAKixK9n_lc1tRMIH4",
+      "size": "19124",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Proto Sinaitic 13.ttf",
+      "id": "1oRS1ZjLsk1jfuWUPHk150meKkqn1QPyh",
+      "size": "20468",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Proto-Sinaitic 15.ttf",
+      "id": "1sZ2WszwpUSCoywPprGaYkmG4nSxgfPgy",
+      "size": "21644",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "hebmode2007.DOT",
+      "id": "1AX5XHpt08pEu9_HhT-absk90fcvVfryY",
+      "size": "68608",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "hebword2007.doc",
+      "id": "1nxlGxRs_14ceQkiCpuAL5kYmkaCeHlvs",
+      "size": "27648",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "whad2007.dot",
+      "id": "1t0i7ya2yUsyPseKBtJQVjdvgCZH91bhT",
+      "size": "46592",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "SBL_Hbrw_v1.55.zip",
+      "id": "1QMIoNiYI1hqiiQSFPz18L9_UaugsVj8e",
+      "size": "132166",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "unzip32.dll",
+      "id": "1sqo8obAvmW66SmigpPIzLtc5M_lve_40",
+      "size": "139264",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "usermoduleindex.zip",
+      "id": "1jJHQimyhDLUlW2CUhcbOznPNrReK_QY5",
+      "size": "2567",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "BHebTiro(v1.5).exe",
+      "id": "1GT8AxqHrzEts6R9Zr2xtp3OAiidZtq8s",
+      "size": "311199",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Gezer Calendar.ttf",
+      "id": "13LWd3UU9mwWgxaiEDPnQDNSbyAE7UdyG",
+      "size": "18340",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Isaiah Scroll.ttf",
+      "id": "1sW9EAusPBjarDcLOauv0QqCcpaX_hOFr",
+      "size": "18428",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Nabataean.ttf",
+      "id": "1C8UAknrhv_YIUhNZtBI0bf9hiZQ0D5rV",
+      "size": "18780",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Samaritan.ttf",
+      "id": "1ubcZOQIyOz_oiJUKf6HnMvqNvEp-DVzd",
+      "size": "20632",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Tel Zayit.ttf",
+      "id": "1f0tylr5ur89gdr2VUUHDpVxp3vzQlGmm",
+      "size": "15736",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "fix97bug.doc",
+      "id": "1fTiaDD5K_BNfPzYz3NlE5jOjybww6Rzd",
+      "size": "57344",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwnthook.dll",
+      "id": "1FtYIAlooMBkKKdcZDPcxbbUOTClzfV1V",
+      "size": "58280",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwntsend.dll",
+      "id": "1xbFKIiy3Co_HpwwoNedDvgb0IEQZbw7j",
+      "size": "58280",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwcopm.ttf",
+      "id": "1Gxp76doDrD1aZc5Z2HIAMqCqIqlrxaGM",
+      "size": "27052",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwcyrl.ttf",
+      "id": "18gVxMx11mcv4iAjX3umNzskqv2mf78Hb",
+      "size": "58968",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bweess.ttf",
+      "id": "19kt4TKsW59u1pcE4xdeVXgMf0hBwyNzu",
+      "size": "37840",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bweeti.ttf",
+      "id": "1BwD0d7apOKb7Zc3KitQhkpAQ05fAYcvO",
+      "size": "44240",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "BWSupps.ttf",
+      "id": "1B8ohLACXQGPlUjlMZlZae9E5iRUYIuzB",
+      "size": "33260",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "BWSYMBS.TTF",
+      "id": "1uLlzBjW_Ed88Wsfqantiem9Yi5Fa9K-6",
+      "size": "58204",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwtransh.ttf",
+      "id": "1z-5wE93oFQq-AS1JjmaKv7pO5wCl3ydY",
+      "size": "31864",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwviet.ttf",
+      "id": "1gz5xqDV73HUL3f3qn1HsUblpTKpFlr22",
+      "size": "52812",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "michigan.man",
+      "id": "1wECiqxc3z2iVUhpZ_yvZBWzPCpGXk_vd",
+      "size": "28279",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "BWSupp.ttf",
+      "id": "1XsTtjs5nwQhIgIUDlGMq0XjWT8s7KcFN",
+      "size": "23824",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwsymbol.ttf",
+      "id": "10dmWId8PhSmJMpRS5m-ZmusEuzfJ0u0X",
+      "size": "72832",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "SBLHebrew-Distributionv1.12.zip",
+      "id": "1mndkYjpeivEPhXVNXS7HbgFS_y52H_6u",
+      "size": "279823",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "hhctrl.reg",
+      "id": "1dBmdZN4DxZZ2tPXm0bSnC2_L8_tTaSOa",
+      "size": "328",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "hhctrl.bat",
+      "id": "1y5MI4u7Y1XpiPAv1kBNco3BMOaMQVatw",
+      "size": "28",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "findregs.exe",
+      "id": "1eqlhkHPXunOYp-qQFuqsnJiFAPf2byg6",
+      "size": "69632",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "sampleHTMLHelp.zip",
+      "id": "1rww90fGp24X6WfniCacYU0mZSfPmQ0A4",
+      "size": "11085",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "SBLkbd.zip",
+      "id": "1h5dkxwOqqYVmGkoRgEW6iqwkpz-UZuWm",
+      "size": "1088008",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "SBLHebrew-Manual.pdf",
+      "id": "1AXfgmvmJiQ9jHEYnFmXnq8mCiyDu2b1k",
+      "size": "237493",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "silgreek.zip",
+      "id": "16cHaBbr-DhB0JkOdlsoZ9frud6sbNH2o",
+      "size": "840847",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "GalSILv201.zip",
+      "id": "1xYN1GEHnsmkl_2m8J0zlpBF95ykoOrPN",
+      "size": "854219",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "EzrSIL20.zip",
+      "id": "1L7SGbC2Aksbl8zgvabuifCcr9kTL01qE",
+      "size": "3352736",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Ketef Hinnom 1.ttf",
+      "id": "1y4quuyJbn6aKZX68ntYTdY03VdMx4aMb",
+      "size": "16008",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Ketef Hinnom 2.ttf",
+      "id": "1lwEYLNN9qg7bSo2xXyG9ylxJ6lvTBeL3",
+      "size": "16028",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Lachish 3.ttf",
+      "id": "1yb9fKxhpbH3G5g-wL2Rls4Fb9xJf7n-t",
+      "size": "11396",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Lachish 4.ttf",
+      "id": "1hBLV06Ko_scMR7kE-HMxxNUH-4KY_Bwa",
+      "size": "11276",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Lachish 5.ttf",
+      "id": "1tOsnGVRy4wofBW4Lbi97ASyHGyykWCFU",
+      "size": "11464",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Siloam.ttf",
+      "id": "1kRTrFJxUBQ1uygbr1-aMz9Q3Kmfkjq9Q",
+      "size": "12832",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Tel Dan.ttf",
+      "id": "1MMHcrTYMPqssZZQtToVWGZz5X8QIUu0t",
+      "size": "12324",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "Yavneh Yam.ttf",
+      "id": "1xFD58TsyxVPkIxvQqaysbMHYe0FtZUXH",
+      "size": "11676",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "zlib1.dll",
+      "id": "1-PgVg5gXz_yebYBLu-CpRfQrbDklrEQz",
+      "size": "55808",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "TSCC.exe",
+      "id": "1RaRR7MhkLUsMtLrnZGK1aTgCEtvaN7GC",
+      "size": "173688",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "unimacros.txt",
+      "id": "101zPId6YdJoUYYznZTiqVgBGJ4Gge9zn",
+      "size": "13652",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "BWMaps.exe.manifest",
+      "id": "1UcCHA1hTMCTMUE4ACCyMVA2tgaKWbPc0",
+      "size": "639",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "upfont.exe",
+      "id": "1iMKGtgi7OwVhl74DhPYR11soU4NtYMn1",
+      "size": "53248",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwplay.exe",
+      "id": "1rsndnKsg94lSCzmLaMXPWKKlXtq0N9LM",
+      "size": "81920",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "initset.exe",
+      "id": "1apNWUlYIPsS-bP_CHx5LiYYfFWtIXXSo",
+      "size": "45056",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "hebmode.dot",
+      "id": "1lvRTKQrUzCgRj8tmmmlH23J_oslkSEMw",
+      "size": "46592",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "hebwrd97.doc",
+      "id": "1VW1Xkv3kDffWgS6Xapp8YOrKR6_3E6Xz",
+      "size": "65536",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "hebmod97.dot",
+      "id": "1Ag1qtN6UunraFuXHps5P8OVD1mgom6hw",
+      "size": "44544",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "hebword.txt",
+      "id": "1U2kAkWqMd00puss_Nsqd1WgPufSqK4L6",
+      "size": "1719",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "hebword.doc",
+      "id": "1wznoG6f1Z8IMVY4whUbPBcnoltSf9BXM",
+      "size": "15360",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "metho-font-license.txt",
+      "id": "1godG55aY6iexKM1Rjze5RlcVkzaBORAb",
+      "size": "2658",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "crc.def",
+      "id": "1jr4NXKvWxq2av7kym4ktUGVgyt1luSn9",
+      "size": "3021",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "hhupd.exe",
+      "id": "1KeywPQgTWXDHVBU5aAJfwhFQ5VEMdOK-",
+      "size": "733344",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "macfonts.sit",
+      "id": "1yWPWRNu6u92fL9gP3_9-Y4qsshlCWTu-",
+      "size": "310764",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "agntdocs.pdf",
+      "id": "16oGgtCUkHpJutn6rqfXH8TCXyGy8C4rt",
+      "size": "578337",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bht_readme.txt",
+      "id": "1u7Vgi_o_S8gOpuPa9hk9nVHC1jZlTEyt",
+      "size": "6775",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "SyrCOMEdessa.otf",
+      "id": "1eK6PQ_sCTlvFW1pIQlFKfcjrb96NwRgR",
+      "size": "79668",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "supplmt.wts",
+      "id": "1Vp_69y3s5WSlghquDNXKsbGsHZBx18Er",
+      "size": "15309",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "patchw32.dll",
+      "id": "1PGs6pKrbDnGYfg4VZ6k9Wzv6YPhuGxnS",
+      "size": "181760",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "agntdocs.rtf",
+      "id": "1HtZSR-1raZjvef7jbxOhndjgo67gyOfI",
+      "size": "322413",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "hebrew.ttf",
+      "id": "1viBDe8wIplyPEFuYxyPrLk2FIW-iyiQS",
+      "size": "41184",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "patchw.dll",
+      "id": "1VI9JCxbxaFV827MvRLoVQsTWjVWcO39W",
+      "size": "116736",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "whad97.dot",
+      "id": "15P0C6MJDJu3bOMETIX6rA5YpTIckFvg3",
+      "size": "47616",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "alias.exe",
+      "id": "1Db-Z6enOEUjx1UQ9m8XEOoVhKsfh9VCx",
+      "size": "39424",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "wheb32.wll",
+      "id": "1-Q0Hxg3pQVFxx76K73SlSMCQammHMgYz",
+      "size": "54272",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "wheb16.wll",
+      "id": "1OiWq0vO-m-zjWxeQO3iLX0y5404rh7sA",
+      "size": "19616",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "whad.dot",
+      "id": "1jtN6JryAFodvYRscVaACt3Y23PPKFfvx",
+      "size": "18944",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "bwmap.def",
+      "id": "1ai24RtGWgmMhrXZgGmaJvIXRzYdijwWR",
+      "size": "1312",
+      "status": "pending-content-review"
+    },
+    {
+      "name": "crc.exe",
+      "id": "1PZqs7HRZc2uFghaSkC0TBrDrBG4fK-QS",
+      "size": "10129",
+      "status": "pending-content-review"
+    }
+  ]
+}
