@@ -1,6 +1,6 @@
 // «Слово» — читалка Библии с модулями MyBible, e-Sword, Zefania, OSIS, BibleQuote, USFM
 import {firebaseConfig} from './config.js';
-const VER = '1.2.0';
+const VER = '1.3.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toast = (t, ms = 2600) => {const e = $('#toast'); e.textContent = t; e.classList.remove('hid'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.add('hid'), ms)};
@@ -1093,7 +1093,7 @@ const bcolor = b => [165, 170, 180, 270, 280, 315, 320, 462, 464, 466, 468, 790]
 const STYLES = [
   {id: 'mbtan', name: 'MyBible тёплый', bg: '#e1cdac', bg2: '#d6c19c', bg3: '#cbb58c', ink: '#000000', ink2: '#3a3226', ink3: '#6e6350', line: '#bfa97f', acc: '#2e6fb5', acc2: 'rgba(46,111,181,.22)', jesus: '#a31515', panel: '#d6c19c', tb: '#3a3a3a', vn: '#6b6b6b', head: '#2e7d78', xm: '#3a9a62', nt: '#8c8c8c'},
   {id: 'mbtan', name: 'Песочный', bg: '#e3cfa9', bg2: '#d9c395', bg3: '#cdb685', ink: '#000000', ink2: '#3d3326', ink3: '#6f624a', line: '#c9b48a', acc: '#2a7f7a', acc2: 'rgba(42,127,122,.25)', jesus: '#b3261e', panel: '#d9c395', tb: '#333333', vn: '#7b7b7b', head: '#2a7f7a', xm: '#3a9a5a', nt: '#6f624a'},
-  {id: 'mybible', name: 'Пергамент', bg: '#f7f2cd', bg2: '#efe8b8', bg3: '#e6dfa6', ink: '#000000', ink2: '#3d3a2a', ink3: '#7a7656', line: '#d8d0a0', acc: '#b0832a', acc2: 'rgba(176,131,42,.25)', jesus: '#b3261e', panel: '#efe8b8', tb: '#3a3a3a'},
+  {id: 'mybible', name: 'Бумага', bg: '#fbf9f4', bg2: '#f3f1ec', bg3: '#e9eee9', ink: '#202e2d', ink2: '#425350', ink3: '#636e69', line: '#dfe4df', acc: '#12675f', acc2: '#dcefe9', jesus: '#a03232', panel: '#ffffff', tb: '#204943'},
   {id: 'mbdark', name: 'Чёрный MyBible', dark: 1, bg: '#000000', bg2: '#121212', bg3: '#222222', ink: '#e8e8e8', ink2: '#b0b0b0', ink3: '#7a7a7a', line: '#2a2a2a', acc: '#d4a84a', acc2: 'rgba(212,168,74,.28)', jesus: '#ff8a80', panel: '#101010', tb: '#262626'},
   {id: 'light', name: 'Светлый', bg: '#ffffff', bg2: '#f4f5f8', bg3: '#e9ebf0', ink: '#1b1d22', ink2: '#5b606b', ink3: '#8b909a', line: '#e2e4e9', acc: '#2f54c9', acc2: '#e6ecfb', jesus: '#b3261e', panel: '#f7f8fa'},
   {id: 'cloud', name: 'Облако', bg: '#f3f6fa', bg2: '#e7edf4', bg3: '#dbe3ed', ink: '#1d2733', ink2: '#56657a', ink3: '#8796a8', line: '#d9e1eb', acc: '#2a7ab8', acc2: '#dcebf6', jesus: '#c0392b', panel: '#ffffff'},
@@ -1135,48 +1135,30 @@ function render() {
   applyStyle();
   if (!S.win || !S.win.length) {S.win = defWins(); saveWin()}
   S.win = S.win.filter(w => w.t !== 'bible' || S.mods.get(w.m) || (w.m = bibles()[0]?.id));
+  if(bibles().length&&!S.win.some(w=>w.t==='bible'))S.win.unshift(...defWins());
+  const primary=S.win.findIndex(w=>w.t==='bible');
+  if(primary>0)S.win.unshift(...S.win.splice(primary,1));
   S.main = S.win.find(w => w.t === 'bible')?.m || bibles()[0]?.id || '';
   renderWs(); renderTb(); renderBar(); renderPanel();
 }
 
-/* ---------------- верхняя панель и меню-сетка как в MyBible ---------------- */
-const GRID = [['act:prev', 'Предыд. глава', 'left'], ['act:next', 'Следующ. глава', 'right'], ['panel:notes', 'Закладки', 'bm'], ['act:reader', 'Читалка', 'lib'], ['addwin:dic', 'Окно словаря', 'dict'], ['addwin:cm', 'Окно коммент.', 'chat'], ['addwin:bible', 'Окно Библии', 'book'], ['panel:search', 'Поиск', 'search'], ['panel:show', 'Показ...', 'check'], ['panel:rec', 'Диктофон', 'mic'], ['panel:mods', 'Модули', 'dl'], ['panel:settings', 'Настройки', 'gear'], ['panel:styles', 'Темы: стили и размеры', 'style'], ['panel:about', 'О программе', 'info']];
-function renderTb() {
-  modeRow();
-  const w0 = S.win.find(w => w.t === 'bible'); const m = S.mods.get(w0?.m); const {b, c} = S.pos; const sel = S.sel;
-  const nb = S.win.filter(w => w.t === 'bible').length;
-  $('#tb').innerHTML = `<button class="tbm" data-wmod="${w0?.id}">${esc(abbr(m))}</button><button class="tbg" data-act="par" aria-label="Второй перевод">=${R.on ? '<i class="rdot"></i>' : ''}</button><button class="tbr" data-act="books">${esc(bkShort(b, m))} ${c}${sel && sel.b === b && sel.c === c ? ':' + sel.v : ''}</button><button data-panel="search" aria-label="Поиск">${ic('search')}</button><button data-act="hback" aria-label="Назад" ${S.hist?.length ? '' : 'class="off"'}>${ic('hist')}</button>${innerWidth >= 900 ? `<button data-act="hfwd" aria-label="Вперёд" ${S.fwd?.length ? '' : 'class="off"'}>${ic('fwd')}</button>` : ''}<button class="${S.gm ? 'on' : ''}" data-act="gm" aria-label="Меню">${ic('more')}</button>`;
-  const g = $('#gm'); g.className = S.gm ? '' : 'hid';
-  g.innerHTML = S.gm ? GRID.map(([a, l, i]) => { const [k, v] = a.split(':'); return `<button ${k === 'act' ? `data-act="${v}"` : k === 'panel' ? `data-panel="${v}"` : `data-addwin="${v}"`}>${ic(i)}<span>${l}</span></button>` }).join('') : '';
-}
-function renderWs() {
-  const ws = $('#ws'); const L = lay(); const n = S.win.length; ws.classList.toggle('multi', n > 1);
-  if (!bibles().length) {ws.style.cssText = ''; ws.innerHTML = `<div class="empty"><h2>Нет ни одной Библии</h2><p>Загрузите перевод из каталога или добавьте свои модули MyBible, e-Sword, Zefania, OSIS, BibleQuote.</p><p><button class="btn" data-panel="mods">Модули</button></p></div>`; return}
-  let cols, rows;
-  if (L.mode === 'row') {cols = Math.min(L.per, n); rows = Math.ceil(n / cols)} else {rows = Math.min(L.per, n); cols = Math.ceil(n / rows)}
-  ws.style.gridTemplateColumns = `repeat(${cols},minmax(0,1fr))`; ws.style.gridTemplateRows = `repeat(${rows},minmax(0,1fr))`; ws.style.gridAutoFlow = L.mode === 'row' ? 'row' : 'column';
-  const have = new Set([...ws.children].map(e => e.dataset.w));
-  if (S.win.map(w => w.id).join() !== [...ws.children].map(e => e.dataset.w).join()) {ws.innerHTML = S.win.map(w => `<section class="win" data-w="${w.id}"><header class="wh"></header><div class="wb"></div></section>`).join('')}
-  S.win.forEach((w, i) => renderWin(w, i));
-}
+/* ---------------- Содержимое окон ---------------- */
+
 async function renderWin(w, i) {
   const el = document.querySelector(`.win[data-w="${w.id}"]`); if (!el) return;
-  const h = el.querySelector('.wh'), body = el.querySelector('.wb'); const {b, c} = S.pos; const sel = S.sel;
-  const menuBtn = i === 0 ? `<button class="hb" data-act="menu" title="Главное меню">${ic('menu')}</button>` : '';
-  const wbtn = `<button class="hb wtype" data-wmenu="${w.id}" title="Окно: ${WT[w.t]}">${ic(WICON[w.t])}</button>`;
-  if (w.t === 'bible') {
-    const m = S.mods.get(w.m); const P = winPos(w); el.classList.toggle('first', w === bibleWins()[0]); h.className = 'wh tbar';
-    h.innerHTML = `<button class="tbm" data-wmod="${w.id}">${esc(abbr(m))}</button><button class="tbg" data-wclose="${w.id}" aria-label="Закрыть окно">=</button><button class="tbr pos" data-act="books" data-nw="${w.id}">${esc(bkShort(P.b, m))} ${P.c}${sel && sel.b === P.b && sel.c === P.c ? ':' + sel.v : ''}</button><button data-panel="search" aria-label="Поиск">${ic('search')}</button><button data-act="hback" aria-label="Назад">${ic('hist')}</button>${innerWidth >= 900 ? `<button data-act="hfwd" aria-label="Вперёд" ${S.fwd?.length ? '' : 'class="off"'}>${ic('fwd')}</button>` : ''}<button data-wmenu="${w.id}" aria-label="Ещё">${ic('more')}</button>`;
-    await renderBible(w, body); bindSync(body, w);
-  } else {
-    const ref = sel ? refStr(sel.b, sel.c, sel.v) : ''; h.className = 'wh'; el.classList.remove('first');
-    h.innerHTML = `${menuBtn}${wbtn}<span class="ht">${WT[w.t]}${w.t === 'dic' ? ' · ' + esc(S.dic) : ref ? ' · ' + esc(ref) : ''}</span><span class="grow"></span><button class="hb" data-wclose="${w.id}" title="Закрыть окно">${ic('x')}</button>`;
-    if (w.t === 'cm') await renderCm(body); else if (w.t === 'dic') await renderDic(body); else renderNt(body);
+  const body = el.querySelector('.wb'); const sel = S.sel;
+  if(w.t!=='bible'){
+    const ref=sel?refStr(sel.b,sel.c,sel.v):'';
+    if(body.dataset.ref!==ref){body.scrollTop=0; body.dataset.ref=ref}
   }
+  if(w.t==='bible'){
+    const stamp=body._render=(body._render||0)+1;
+    await renderBible(w,body,stamp);bindSync(body,w);
+  }else if(w.t==='cm')await renderCm(body);else if(w.t==='dic')await renderDic(body);else renderNt(body);
 }
 const abbr = m => !m ? '—' : (m.id.replace(/\.(cm|dic|xr|sh)$/, '').length <= 7 ? m.id.replace(/\.(cm|dic|xr|sh)$/, '') : m.name.split(/\s+/).map(x => x[0]).join('').slice(0, 5).toUpperCase());
 
-async function renderBible(w, body) {
+async function renderBible(w, body, stamp) {
   const {b, c} = winPos(w); const m = S.mods.get(w.m); if (!m) {body.innerHTML = ''; return}
   const key = `${w.m}|${b}|${c}|${w.il ? 1 : 0}|${S.set.showCmk}${S.set.poetry}${S.set.showPen}${S.set.strong}${S.set.morph}${S.set.vnl}${S.set.jred}${S.set.showCh}${S.set.showVn}${S.set.showSh}${S.set.showXr}${S.set.ital}${S.set.tapWord}${S.set.bcol}|${[...S.notes.values()].filter(n => n.b === b && n.c === c).map(n => n.t).join()}`;
   const sameCh = body.dataset.ch === `${w.m}|${b}|${c}`;
@@ -1190,9 +1172,10 @@ async function renderBible(w, body) {
   const cls = `txt ${S.set.showVn ? '' : 'nonum'} ${S.set.ital ? '' : 'noital'} ${m.rtl ? 'he' : ''} ${S.set.strong ? '' : 'hideS'} ${S.set.morph ? '' : 'hideM'} ${S.set.vnl ? 'vnl' : ''} ${S.set.jred ? '' : 'nored'}`;
   const vc = v => {const x = S.notes.get(nkey(b, c, v)); return `v${x?.text ? ' hasnote' : ''}${x?.bm ? ' bm' : ''}${x?.color ? ' hl' + x.color : ''}`};
   const html = `<div class="${cls}">${S.set.showCh ? `<h3 class="ct" style="${S.set.bcol ? '--bc:' + bcolor(b) : ''}">${esc(bkName(b, m))} ${c}</h3>` : ''}`
-    + rows.map(r => `${S.set.showSh ? (sh[r.verse] || []).map(t => `<div class="sh">${esc(plain(t))}</div>`).join('') : ''}<span class="${vc(r.verse)}" data-v="${r.verse}"><span class="vn">${r.verse}</span>${words && words[r.verse] ? `<span class="il">${words[r.verse].map(x => `<span class="iw" data-strong="${esc(x.strong)}"><b>${esc(x.word)}</b><i>${esc(x.gloss)}</i><small>${esc(x.strong)} ${esc(x.morph)}</small></span>`).join('')}</span>` : words && words[r.verse] && S.set.tapWord ? words[r.verse].map(x => `<span class="tw" data-strong="${esc(x.strong)}">${esc(x.word)}${S.set.strong ? `<sup class="tws">${esc(x.strong)}</sup>` : ''}</span>`).join(' ') : verseHtml(r.text)}${cmk.set.has(r.verse) ? `<sup class="cmk">${esc(cmk.ab || 'К')}</sup>` : ''}${xc[r.verse] ? ` <span class="xm" data-xr="${r.verse}">[⇅&#8201;${xc[r.verse]}]</span>` : ''}${S.set.showPen !== false ? `&#8288;<button class="pen" data-pen="${r.verse}" aria-label="Выделить стих"></button>` : ''}</span> `).join('')
+    + rows.map(r => `${S.set.showSh ? (sh[r.verse] || []).map(t => `<div class="sh">${esc(plain(t))}</div>`).join('') : ''}<span class="${vc(r.verse)}" data-v="${r.verse}"><span class="vn">${r.verse}</span>${w.il!==false && words && words[r.verse] ? `<span class="il">${words[r.verse].map(x => `<span class="iw" data-strong="${esc(x.strong)}"><b>${esc(x.word)}</b><i>${esc(x.gloss)}</i><small>${esc(x.strong)} ${esc(x.morph)}</small></span>`).join('')}</span>` : words && words[r.verse] && S.set.tapWord ? words[r.verse].map(x => `<span class="tw" data-strong="${esc(x.strong)}">${esc(x.word)}${S.set.strong ? `<sup class="tws">${esc(x.strong)}</sup>` : ''}</span>`).join(' ') : verseHtml(r.text)}${cmk.set.has(r.verse) ? `<sup class="cmk">${esc(cmk.ab || 'К')}</sup>` : ''}${xc[r.verse] ? ` <span class="xm" data-xr="${r.verse}">[⇅&#8201;${xc[r.verse]}]</span>` : ''}${S.set.showPen !== false ? `&#8288;<button class="pen" data-pen="${r.verse}" aria-label="Выделить стих"></button>` : ''}</span> `).join('')
     + `</div><div class="chnav"><button data-act="prev">${ic('left')} Назад</button><span class="muted">${c} / ${n}</span><button data-act="next">Дальше ${ic('right')}</button></div>`;
-  const st = body.scrollTop; body.innerHTML = html; body.dataset.key = key;
+  if(stamp!==body._render)return; const st = body.scrollTop; body.innerHTML = html; body.dataset.key = key;
+  if(!sameCh)body._anchor=null;
   if (sameCh) body.scrollTop = st; else if (S.scrollTo) body.querySelector(`[data-v="${S.scrollTo}"]`)?.scrollIntoView({block: 'center'}); else body.scrollTop = 0;
   body.dataset.ch = `${w.m}|${b}|${c}`;
   markSel(body);
@@ -1218,7 +1201,10 @@ const cmCard = (x, i) => `<div class="cm"><div class="cm-h"><span>${esc(x.mod.na
 let dicSeq = 0;
 async function renderDic(body) {
   const seq = ++dicSeq; const s = S.sel;
-  const o = s ? await origWords(s.b, s.c, s.v) : null; const lx = await lexicon(S.dic); if (seq !== dicSeq) return; S._lx = lx;
+  const o = s ? await origWords(s.b, s.c, s.v) : null;
+  if(seq!==dicSeq)return;
+  if(o?.w?.length&&!o.w.some(x=>x.strong===S.dic))S.dic=o.w.find(x=>x.strong)?.strong||S.dic;
+  const lx = await lexicon(S.dic); if (seq !== dicSeq) return; S._lx = lx;
   const he = s && !isNT(s.b);
   body.innerHTML = `<div class="pad">${o ? `<div class="ow ${he ? 'he' : ''}">${o.w.map(x => `<button class="owb ${x.strong === S.dic ? 'on' : ''}" data-dicset="${esc(x.strong)}"><b>${esc(x.word)}</b><i>${esc(x.gloss)}</i></button>`).join('')}</div>` : ''}
     ${lx.length ? lx.map((x, i) => `<div class="cm"><div class="cm-h"><span>${esc(x.m.name)}</span><span class="grow"></span><button class="chip" data-trl="${i}">${ic('tr')} Перевести</button></div><div class="cm-b lx">${safeHtml(x.r.definition)}</div></div>`).join('') : `<p class="muted">Статьи ${esc(S.dic)} нет в установленных словарях.</p>`}
@@ -1230,16 +1216,17 @@ function renderNt(body) {
   const list = [...S.notes.values()].filter(x => x.text).sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 30);
   body.innerHTML = `<div class="pad">${s ? `<textarea class="note" data-note placeholder="Заметка к ${esc(refStr(s.b, s.c, s.v))}…">${esc(n.text || '')}</textarea>` : '<p class="muted">Нажмите на стих, чтобы написать к нему заметку.</p>'}
     <h4 class="sub">Последние заметки</h4>${list.map(x => `<div class="res" data-go="${x.b}:${x.c}:${x.v}"><b>${esc(refStr(x.b, x.c, x.v))}</b><div>${esc(x.text).slice(0, 200)}</div></div>`).join('') || '<p class="muted">Пока нет.</p>'}</div>`;
-  const ta = body.querySelector('[data-note]'); if (ta) {let t; ta.addEventListener('input', () => {clearTimeout(t); t = setTimeout(() => {setNote(s.b, s.c, s.v, {text: ta.value}); document.querySelectorAll(`.win .v[data-v="${s.v}"]`).forEach(e => e.classList.toggle('hasnote', !!ta.value))}, 400)})}
+  const ta = body.querySelector('[data-note]'); if (ta) {let t; const flush=()=>{clearTimeout(t);t=null;setNote(s.b, s.c, s.v, {text: ta.value}); document.querySelectorAll(`.win .v[data-v="${s.v}"]`).forEach(e => e.classList.toggle('hasnote', !!ta.value))};ta.oninput=()=>{clearTimeout(t);t=setTimeout(flush,400)};ta.onblur=()=>{if(t)flush()}}
 }
 
 /* нижняя панель действий выделенного стиха */
+let verseActions='';
 function renderBar() {
   paintStudy();
   const bar = $('#bar'); const s = S.sel;
   if (!s) {bar.classList.remove('open'); return}
   const n = S.notes.get(nkey(s.b, s.c, s.v)) || {};
-  bar.innerHTML = `<div class="bar-in"><b class="bref">${esc(refStr(s.b, s.c, s.v))}</b>
+  verseActions = `<div class="bar-in"><b class="bref">${esc(refStr(s.b, s.c, s.v))}</b>
     <div class="dots">${[1, 2, 3, 4, 5].map(i => `<button class="dot hl${i} ${n.color === i ? 'on' : ''}" data-hl="${n.color === i ? 0 : i}" title="Подкраска ${i}"></button>`).join('')}</div>
     <button class="ab ${n.bm ? 'on' : ''}" data-act="bm" title="Закладка">${ic('bm')}<span>Закладка</span></button>
     <button class="ab" data-balloon="cm" title="Комментарии">${ic('chat')}<span>Коммент.</span></button>
@@ -1250,6 +1237,7 @@ function renderBar() {
     <button class="ab" data-balloon="ai" title="Спросить ИИ">${ic('spark')}<span>ИИ</span></button>
     <button class="ab" data-act="copyv" title="Копировать">${ic('copy')}<span>Копировать</span></button>
     <button class="hb" data-act="unsel" title="Снять выделение">${ic('x')}</button></div>`;
+  bar.innerHTML=`<div class="bar-in"><button data-act="bm" class="ab ${n.bm?'on':''}" aria-label="Закладка">${ic('bm')}</button><button data-balloon="nt">Заметка</button><button data-act="copyv">Копия</button><button data-actions="1">Ещё</button><button data-act="unsel" aria-label="Снять выделение">${ic('x')}</button></div>`;
   bar.classList.add('open');
 }
 
@@ -1266,7 +1254,7 @@ async function balloon(kind) {
   else if (kind === 'ai') {h = aiHtml()}
   if (S.bk !== kind || !box.isConnected) return;
   box.innerHTML = h;
-  const ta = box.querySelector('[data-note2]'); if (ta) {let t; ta.focus(); ta.addEventListener('input', () => {clearTimeout(t); t = setTimeout(() => {setNote(b, c, v, {text: ta.value}); document.querySelectorAll(`.win .v[data-v="${v}"]`).forEach(e => e.classList.toggle('hasnote', !!ta.value))}, 400)})}
+const ta = box.querySelector('[data-note2]'); if (ta) {let t; ta.focus(); ta.addEventListener('input', () => {clearTimeout(t); t = setTimeout(() => {setNote(b, c, v, {text: ta.value}); document.querySelectorAll(`.win .v[data-v="${v}"]`).forEach(e => e.classList.toggle('hasnote', !!ta.value))}, 400)})}
   if (kind === 'cm' && S.set.autoTr && S.set.gkey) box.querySelectorAll('[data-trc]').forEach(x => x.click());
 }
 function aiHtml() {
@@ -1453,7 +1441,7 @@ function pMods(B) {
 async function doImport(files) {
   const st = $('#impSt'); let ok = [], bad = [];
   for (const f of files) {if (st) st.innerHTML = `<p><span class="spin"></span> ${esc(f.name)}…</p>`; try {ok.push(...await importFile(f.name, await f.arrayBuffer()))} catch (e) {bad.push(f.name + ': ' + e.message)}}
-  if (ok.some(id => S.mods.get(id)?.type === 'commentary') && !S.win.some(w => w.t === 'cm')) {S.win.push({id: uid(), t: 'cm'}); saveWin()}
+
   render(); toast(ok.length ? `Добавлено модулей: ${ok.length}` + (bad.length ? `, ошибок: ${bad.length}` : '') : bad[0] || 'Ничего не добавлено', 4000);
 }
 
@@ -1484,10 +1472,10 @@ function persist() {LS.set('pos', S.pos); LS.set('main', S.main); LS.set('dic', 
 async function go(b, c, v) {
   const nw = navW(), main = bibleWins()[0]; const m = S.mods.get(nw?.m);
   if (m && !m.present.includes(b)) {const alt = bibles().find(x => x.present.includes(b)); if (alt && nw) nw.m = alt.id}
-  if (nw && nw !== main && isNT(b) !== isNT(S.pos.b)) nw.pos = {b, c};
+  if (nw && nw !== main && !linked) nw.pos = {b, c};
   else {
     if (S.pos.b !== b || S.pos.c !== c) {(S.hist ||= []).push({...S.pos}); S.fwd = []; if (S.hist.length > 60) S.hist.shift()}
-    S.pos = {b, c}; for (const w of bibleWins()) if (w.pos && (isNT(w.pos.b) === isNT(b) || w === nw)) delete w.pos;
+    S.pos = {b, c}; for (const w of bibleWins()) if (w.pos && (linked || w === nw)) delete w.pos;
   }
   S.navWin = null; S.sel = v ? {b, c, v} : null; S.scrollTo = v || null; S.panel = null; persist(); closeSheet(); $('.pop')?.remove(); render();
 }
@@ -1505,12 +1493,11 @@ function selVerse(v) {
   S.sel = S.sel && S.sel.v === v && S.sel.b === S.pos.b && S.sel.c === S.pos.c ? null : {b: S.pos.b, c: S.pos.c, v};
   markSel(); renderBar(); refreshSide();
 }
-function refreshSide() {S.win.forEach((w, i) => {if (w.t !== 'bible') renderWin(w, i); else {const el = document.querySelector(`.win[data-w="${w.id}"] .pos`); if (el) el.textContent = `${bkShort(winPos(w).b, S.mods.get(w.m))} ${winPos(w).c}${S.sel && S.sel.b === winPos(w).b && S.sel.c === winPos(w).c ? ':' + S.sel.v : ''}`}})}
+function refreshSide() {S.win.forEach((w, i) => {if (w.t !== 'bible'){if(w.id===activePane)renderWin(w,i)} else {const el = document.querySelector(`.win[data-w="${w.id}"] .pos`); if (el) el.textContent = `${bkShort(winPos(w).b, S.mods.get(w.m))} ${winPos(w).c}${S.sel && S.sel.b === winPos(w).b && S.sel.c === winPos(w).c ? ':' + S.sel.v : ''}`}})}
 function strongTap(code) {
   if (/^\d+$/.test(code)) {const m = S.mods.get(S.main); code = (m?.info?.strong_numbers_prefix || (isNT(S.pos.b) ? 'G' : 'H')) + code}
   code = code.toUpperCase().replace(/^([GH])0+/, '$1'); S.dic = code; persist();
-  if (S.set.dicAuto && !S.win.some(w => w.t === 'dic')) {S.win.push({id: uid(), t: 'dic'}); saveWin(); render()}
-  if (S.win.some(w => w.t === 'dic')) {closeSheet(); S.win.forEach((w, i) => w.t === 'dic' && renderWin(w, i))} else strongPopup(code);
+  if (S.win.some(w=>w.t==='dic')||S.set.dicAuto)createPane('dic');else strongPopup(code);
 }
 async function strongPopup(code) {
   const lx = await lexicon(code); S._lx = lx;
@@ -1551,7 +1538,23 @@ document.addEventListener('click', async e => {
   else if (S.gm && t && t.closest('#gm') && !t.dataset.act?.startsWith('gm')) setTimeout(() => {S.gm = false; renderTb()}, 0);
   if (!e.target.closest('.pop') && !(t && t.matches('a[data-href]'))) $('.pop')?.remove();
   if (!t) return; const d = t.dataset;
-  if(d.mode){changeMode(d.mode==='study');return}
+  if(d.mode){
+    const study=d.mode==='study';
+    if(studying===study){if(!study){S.sel=null;markSel()}showPane(study?'study':'')}
+    else changeMode(study);
+    return
+  }
+  if(d.windows||['open','layout'].includes(d.panel)){S.panel=null;renderPanel();paneSheet();return}
+  if(d.morelist){moreSheet();return}
+  if(d.pane){
+    if(!linked&&d.pane===activePane&&t.closest('#rail')&&bibleWins().some(w=>w.id===activePane)){S.navWin=activePane;bookPicker();return}
+    showPane(d.pane);return
+  }
+  if(d.solo){S.win=S.win.slice(0,1);showPane(studying?'study':'');return}
+  if(d.compare){createPane('bible',d.compare);return}
+  if(d.linkpanes){linked=!linked;if(linked){for(const w of bibleWins())delete w.pos;saveWin()}LS.set('linked',linked);closeSheet();render();toast(linked?'Прокрутка связана':'Прокрутка раздельная');return}
+  if(d.actions){openSheet(refStr(S.sel.b,S.sel.c,S.sel.v),'<div id="actions">'+verseActions+'</div>');return}
+  if(t.closest('#actions')&&(d.act||d.hl!=null))closeSheet();
   if(d.study){studyTab=d.study; LS.set('studyTab',studyTab);paintStudy();return}
   if(d.wordIndex!=null){selectedWord=+d.wordIndex;formOnly=false;paintStudy();return}
   if(d.formFilter){formOnly=!formOnly;paintStudy();return}
@@ -1571,13 +1574,15 @@ document.addEventListener('click', async e => {
   if (d.pb) {bookPicker('c', +d.pb); return}
   if (d.pc) {const [b, c] = d.pc.split(':').map(Number); bookPicker('v', b, c); return}
   if (d.wmod) {$('.pop')?.remove(); modPicker(d.wmod, t); return}
-  if (d.setmod) {const [wid, ...rest] = d.setmod.split(':'); const w = S.win.find(x => x.id === wid); w.m = rest.join(':'); saveWin(); closeSheet(); $('.pop')?.remove(); render(); return}
+  if (d.setmod) {const [wid, ...rest] = d.setmod.split(':'); const w = S.win.find(x => x.id === wid);
+    const next=rest.join(':'),other=bibleWins().find(x=>x!==w&&x.m===next);
+    if(other){other.m=w.m;other.il=w.il}
+    if(next!==w.m){w.m=next;delete w.il} saveWin(); closeSheet(); $('.pop')?.remove(); render(); return}
   if (d.wmenu) {winMenu(d.wmenu, t); return}
-  if (d.il) {const w = S.win.find(x => x.id === d.il); w.il = !w.il; saveWin(); render(); return}
-  if (d.wclose) {$('.pop')?.remove(); if (S.win.length > 1) {S.win = S.win.filter(w => w.id !== d.wclose); saveWin(); render()} return}
+  if (d.il) {const w = S.win.find(x => x.id === d.il); w.il = !(w.il??S.set.tapWord); closeSheet();saveWin(); render(); return}
+  if(d.wclose){removePane(d.wclose);return}
   if (d.wup) {const i = +d.wup; $('.pop')?.remove(); [S.win[i - 1], S.win[i]] = [S.win[i], S.win[i - 1]]; saveWin(); render(); return}
-  if (d.addwin) {S.win.push({id: uid(), t: d.addwin, m: d.addwin === 'bible' ? (bibles().find(b => !S.win.some(w => w.m === b.id)) || bibles()[0])?.id : undefined}); saveWin(); S.panel = null; render(); return}
-  if (d.lay) {const [k, f, v] = d.lay.split(':'); S.set[k] = {...S.set[k], [f]: f === 'per' ? +v : v}; saveSet(); render(); return}
+  if(d.addwin){if(d.addwin==='bible')paneSheet();else createPane(d.addwin);return}
   if (d.hl != null) {const {b, c, v} = S.sel; setNote(b, c, v, {color: +d.hl}); document.querySelectorAll(`.win .v[data-v="${v}"]`).forEach(x => {x.className = x.className.replace(/\bhl\d\b/g, '').trim(); if (+d.hl) x.classList.add('hl' + d.hl)}); renderBar(); return}
   if (d.balloon) {balloon(d.balloon); return}
   if (d.dl) {const c = CATALOG.find(x => x.id === d.dl); if (c) {await download(c); if (S.bk) balloon(S.bk)} return}
@@ -1608,16 +1613,16 @@ document.addEventListener('click', async e => {
   }
   switch (d.act) {
     case 'menu': S.panel = S.panel === 'menu' ? null : 'menu'; renderPanel(); break;
-    case 'pback': S.panel = 'menu'; renderPanel(); break;
+    case 'pback': S.panel = null; renderPanel(); break;
     case 'gm': S.gm = !S.gm; renderTb(); break;
     case 'hfwd': {const p = S.fwd?.pop(); if (p) {(S.hist ||= []).push({...S.pos}); S.pos = {b: p.b, c: p.c}; S.sel = null; persist(); render()} break}
     case 'hback': {const p = S.hist?.pop(); if (p) {(S.fwd ||= []).push({...S.pos}); S.pos = {b: p.b, c: p.c}; S.sel = null; persist(); render()} break}
     case 'more': showPop(t, `<b>Ещё</b><div class="pm"><button data-panel="layout">Расположение окон</button><button data-panel="ai">ИИ (Gemini)</button><button data-panel="sync">Облачная синхронизация</button><button data-panel="notes">Аннотации и заметки</button><button data-panel="data">Экспорт и импорт данных</button></div>`); break;
     case 'colreset': S.set.col = {}; saveSet(); applyStyle(); renderPanel(); break;
-    case 'reader': S.gm = false; renderTb(); openReader(); break;
+    case 'reader': closeSheet(); S.gm = false; renderTb(); openReader(); break;
     case 'prev': step(-1, t.closest('.win')?.dataset.w); break; case 'next': step(1, t.closest('.win')?.dataset.w); break;
     case 'books': S.navWin = d.nw || null; bookPicker(); break;
-    case 'par': {const ws = bibleWins(); if (ws.length > 1) S.win = S.win.filter(w => w.id !== ws[ws.length - 1].id); else if (ws[0]) {const f = S.mods.get(ws[0].m); const alt = bibles().find(x => x.id !== f.id && x.lang === f.lang && !x.words) || bibles().find(x => x.id !== f.id && !x.words) || bibles().find(x => x.id !== f.id) || f; S.win.splice(S.win.indexOf(ws[0]) + 1, 0, {id: uid(), t: 'bible', m: alt.id})} saveWin(); render(); break}
+    case 'par': paneSheet(); break;
     case 'sclose': closeSheet(); break;
     case 'pclose': S.panel = null; renderPanel(); break;
     case 'sscope': showPop(t, `<div class="pm mp sc">${SCOPES.map(([k, l, col]) => `<button data-scope="${k}" style="${col ? 'color:' + col : ''}">${l}</button>`).join('')}</div>`, 'dk'); break;
@@ -1674,16 +1679,8 @@ if(studying && resumeVerse?.b===S.pos.b && resumeVerse.c===S.pos.c && Number.isI
 }
 const studyStyle = document.createElement('style');
 studyStyle.textContent = `
-#modeRow,#studyBox{position:fixed;background:var(--panel);color:var(--ink);z-index:12}
-#modeRow{inset:calc(52px + env(safe-area-inset-top)) 0 auto;height:42px;display:flex;align-items:center;padding:4px 8px;gap:3px;border-bottom:1px solid var(--line)}
 #modeRow button,#studyBox button.st{font:600 13px/1.3 system-ui;color:var(--ink);border-radius:9px;padding:8px 10px;white-space:nowrap;border:0;background:transparent;cursor:pointer}
 #modeRow button[aria-pressed=true],#studyBox button.st[aria-pressed=true]{color:white;background:#126b62}
-#modeRow .account{margin-left:auto;overflow:hidden;text-overflow:ellipsis;color:var(--ink);max-width:40%}
-#modeRow .account i{font-style:normal;color:#245abc;background:white;border-radius:50%;padding:1px 5px;margin-right:4px}
-body #ws{top:calc(94px + env(safe-area-inset-top))}
-#studyBox{top:calc(94px + env(safe-area-inset-top));right:0;bottom:0;width:44%;display:flex;flex-direction:column;border-left:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-#studyBox[hidden],body.studying #bar{display:none}
-body.studying #ws{right:44%}
 #studyBox nav,#studyBox .tools{display:flex;overflow:auto;align-items:center;gap:4px;padding:5px 8px;flex:none;border-bottom:1px solid var(--line);scrollbar-width:thin}
 #studyBox .tools{background:var(--bg);white-space:nowrap;font-size:13px}
 #studyBox .tools b{margin-right:auto;padding:0 6px}
@@ -1700,24 +1697,18 @@ body.studying #ws{right:44%}
 #scb .row:has([data-act="in"]){flex-wrap:wrap}
 #scb .row:has([data-act="in"]) .grow{min-width:140px}
 #gm{max-height:calc(100dvh - 52px - env(safe-area-inset-top));overflow:auto}
-@media(max-width:800px) and (orientation:portrait){
-body.studying #ws{right:0;bottom:46%}
-#studyBox{top:54%;width:100%;border-top:2px solid var(--line);border-left:0}
-}
-@media(max-width:390px){#modeRow button{padding:8px 6px;font-size:12px}}
 `;
 document.head.append(studyStyle);
 $('#tb').insertAdjacentHTML('afterend','<div id="modeRow"></div>');
 $('#ws').insertAdjacentHTML('afterend','<aside id="studyBox" hidden aria-label="Экзегеза"><nav></nav><div class="tools"></div><div id="studyBody"></div></aside>');
 function modeRow(){
   document.body.classList.toggle('studying',studying);
-  $('#studyBox').hidden=!studying;
-  $('#modeRow').innerHTML=`<button data-mode="read" aria-pressed="${!studying}">Чтение</button><button data-mode="study" aria-pressed="${studying}">Экзегеза</button><button class="account" aria-label="Аккаунт Google и синхронизация" data-panel="sync"><i>G</i>${esc(S.user?.displayName||S.user?.email||'Войти')}</button>`;
+  $('#studyBox').hidden=activePane!=='study'||!bibles().length;
 }
 function changeMode(next){
   if(next===studying)return;
   saveWin();
-  studying=next; LS.set('mode',next?'study':'read');
+  studying=next; activePane=LS.get(paneKey(),next?'study':''); LS.set('mode',next?'study':'read');
   S.win=LS.get(next?'studyWin':'win',null);
   if(!S.win?.length) S.win=[{id:uid(),t:'bible',m:S.main}];
   S.navWin=null; S.gm=false; closeSheet();
@@ -1733,7 +1724,7 @@ const getModules='<button class="st action" data-panel="mods">Открыть м�
 const studyAction=(id,label)=>`<button class="st action" data-study="${id}">${label}</button>`;
 function paintStudy(){
   const seq=++studySeq;
-  if(!studying)return;
+  if(!studying||activePane!=='study')return;
   LS.set('studyVerse',S.sel);
   const box=$('#studyBody'), nav=$('#studyBox nav'), s=S.sel;
   if(nav.dataset.tab!==studyTab){
@@ -1797,9 +1788,18 @@ async function studyContent(s,tab,seq){
   return label+'<br>'+(x.morph?`<button class="st action" data-form-filter="1">${exact?'Все формы':'Только '+esc(x.morph)}</button>`:'')+`<p>Вхождений — ${count}${count>200?' · показаны первые 200':''}${exact?' · '+esc(x.morph):''}</p>`+rows.map(r=>`<article data-go="${+r.b}:${+r.c}:${+r.v}"><b>${esc(refStr(r.b,r.c,r.v))}</b> · <bdi>${esc(r.word)}</bdi> · ${esc(r.morph)}</article>`).join('');
 }
 $('#ws').addEventListener('click',e=>{
-  if(!studying||e.target.closest('button,a,.xm,.cmk'))return;
+  if(e.target.closest('button,a,.xm,.cmk'))return;
   const el=e.target.closest('.txt .v');
   if(!el||window.getSelection()?.toString())return;
+  if(!studying){
+    if(e.target.closest('[data-strong],.S'))return;
+    selVerseAt(el,!activePane);
+    if(activePane&&S.sel&&S.win.find(w=>w.id===activePane)?.t==='bible'){
+      const target=$('#ws .secondary:not([hidden]) [data-v="'+S.sel.v+'"]');
+      if(target&&!target.contains(el))target.scrollIntoView({block:'nearest'})
+    }
+    return;
+  }
   selVerseAt(el,false);
   const code=e.target.closest('[data-strong],.S');
   if(code){
@@ -1815,6 +1815,203 @@ $('#ws').addEventListener('click',e=>{
   }
 });
 
+
+let activePane=LS.get(studying?'studyPane':'readPane',studying?'study':null);
+let linked=LS.get('linked',true);
+const paneKey=()=>studying?'studyPane':'readPane';
+const sideList=()=>S.win.slice(1);
+const paneTitle=w=>w.t==='bible'?abbr(S.mods.get(w.m)):WT[w.t];
+const panelIcon=(key,label,attr,on=false)=>`<button ${attr} aria-label="${esc(label)}" class="${on?'chosen':''}">${ic(key)}<span>${esc(label)}</span></button>`;
+const deck=document.createElement('section');
+deck.id='deck';
+deck.innerHTML='<div id="splitLine" role="separator" tabindex="0" aria-label="Размер окон" aria-valuemin="30" aria-valuemax="70"></div><div id="rail"></div>';
+$('#ws').after(deck);
+const axis=()=>innerWidth>=820||innerWidth>innerHeight?'x':'y';
+function arrange(value){
+ const dir=axis(), key='split-'+dir;
+ const ratio=Math.max(30,Math.min(70,Number(value??LS.get(key,50))||50));
+ const line=$('#splitLine');
+ line.setAttribute('aria-orientation',dir==='x'?'vertical':'horizontal');
+ line.setAttribute('aria-valuenow',Math.round(ratio));
+ document.body.dataset.axis=dir;
+ document.body.style.setProperty('--share',ratio+'%');
+ document.body.style.setProperty('--other',(100-ratio)+'%');
+ if(value!=null)LS.set(key,ratio);
+}
+{
+ const line=$('#splitLine');
+ line.onpointerdown=e=>{line.setPointerCapture(e.pointerId);e.preventDefault()};
+ line.onpointermove=e=>{
+  if(!line.hasPointerCapture(e.pointerId))return;
+  const r=deck.getBoundingClientRect();
+  arrange(100*(axis()==='x'?(e.clientX-r.left)/r.width:(e.clientY-r.top)/r.height));
+ };
+ line.ondblclick=()=>arrange(50);
+ line.onkeydown=e=>{if(!e.key.startsWith('Arrow'))return;e.preventDefault();e.stopPropagation();arrange(+line.getAttribute('aria-valuenow')+(/Right|Down/.test(e.key)?5:-5))};
+}
+function showPane(id){
+ activePane=id;LS.set(paneKey(),id);S.panel=null;closeSheet();$('.pop')?.remove();saveWin();render();
+}
+function createPane(type,m){
+ let match=S.win.find(w=>w.t===type&&(type!=='bible'||w.m===m));
+ if(match===S.win[0]&&match)return;
+ if(!match){match={id:uid(),t:type,m};S.win.push(match)}
+ if(!S.sel&&type!=='bible'){
+  const body=$('#ws .wb');
+  const first=body&&Array.from(body.querySelectorAll('.v[data-v]')).find(v=>v.getBoundingClientRect().bottom>body.getBoundingClientRect().top);
+  if(first)S.sel={...S.pos,v:+first.dataset.v};
+ }
+ showPane(match.id);
+}
+function removePane(id){
+ if(!sideList().some(w=>w.id===id))return;
+ const pos=S.win.findIndex(w=>w.id===id);
+ S.win.splice(pos,1);
+ if(id===activePane)activePane=S.win[pos]?.id||sideList().at(-1)?.id||(studying?'study':'');
+ showPane(activePane);
+}
+function paneSheet(){
+ const main=S.win[0];
+ const row=(icon,title,attr,hint='')=>`<button class="choice" ${attr}>${ic(icon)}<span>${esc(title)}${hint?`<small>${esc(hint)}</small>`:''}</span>${ic('right')}</button>`;
+ const others=bibles().filter(m=>m.id!==main?.m&&m.present?.includes(S.pos.b));
+ const tools=['cm','dic','nt'].map(k=>row(WICON[k],WT[k],`data-addwin="${k}"`,sideList().some(x=>x.t===k)?'Уже открыто':'')).join('');
+ const open=sideList().map(w=>`<div class="opened">${row(WICON[w.t],paneTitle(w),`data-pane="${w.id}"`,w.id===activePane?'На экране':'')}<button data-wclose="${w.id}" aria-label="Закрыть ${esc(paneTitle(w))}">${ic('x')}</button></div>`).join('');
+ const versions=others.map(m=>row('book',m.name,`data-compare="${esc(m.id)}"`,sideList().some(w=>w.m===m.id)?'Уже открыто':abbr(m))).join('');
+ openSheet('Окна',`<div class="pick">
+ ${open?`<div class="sector">Открытые вкладки</div>${open}${row('x','Закрыть все дополнительные окна','data-solo="1"')}`:''}
+ ${bibleWins().filter(w=>S.mods.get(w.m)?.words).map(w=>row('book',paneTitle(w)+' · '+((w.il??S.set.tapWord)?'Обычный текст':'Подстрочник'),`data-il="${w.id}"`)).join('')}
+ <div class="sector">Сравнить с переводом</div>${versions||row('mods','Загрузить перевод','data-panel="mods"')}
+ <div class="sector">Рядом с текстом</div>${tools}
+ ${sideList().some(w=>w.t==='bible')?row('link',linked?'Прокрутка связана':'Прокрутка раздельная','data-linkpanes="1"'):''}
+ </div>`);
+}
+function moreSheet(){
+ const list=[['notes','Закладки и заметки','bm'],['reader','Читалка','lib'],['mods','Модули','mods'],['rec','Диктофон','mic'],['show','Отображение текста','check'],['styles','Шрифт и тема','style'],['sync',S.user?.displayName||S.user?.email||'Войти через Google','user'],['ai','ИИ · Gemini','spark'],['data','Импорт и экспорт','data'],['settings','Настройки','gear'],['about','О программе','info']];
+ openSheet('Ещё',`<div class="pick">${list.map(([k,l,i])=>`<button class="choice" ${k==='reader'?'data-act="reader"':`data-panel="${k}"`}>${ic(i)}<span>${esc(l)}</span>${ic('right')}</button>`).join('')}</div>`)
+}
+function renderTb(){
+ modeRow();
+ const w=S.win[0],m=S.mods.get(w?.m),{b,c}=S.pos;
+ $('#tb').innerHTML=`<button data-wmod="${w?.id}" aria-label="Перевод" ${m?'':'disabled'}>${esc(abbr(m))}</button>
+ <button data-act="books" class="chapter">${esc(bkShort(b,m))} ${c}<svg viewBox="0 0 20 20"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+ <button data-act="hback" aria-label="Вернуться к предыдущей главе" ${S.hist?.length?'':'disabled'}>${ic('hist')}</button>
+ <button data-panel="search" aria-label="Поиск">${ic('search')}</button>`;
+ $('#modeRow').innerHTML=panelIcon('book','Чтение','data-mode="read"',!studying)+panelIcon('dict','Экзегеза','data-mode="study"',studying)+panelIcon('cols','Окна','data-windows="1"',!!activePane&&activePane!=='study')+panelIcon('more',R.on?'Запись':'Ещё','data-morelist="1"');
+}
+function renderRail(){
+ const rail=$('#rail'),current=S.win.find(w=>w.id===activePane);
+ let tabs=studying?`<button class="tab" data-pane="study" aria-pressed="${activePane==='study'}">Разбор</button>`:'';
+ tabs+=sideList().map(w=>`<button class="tab" data-pane="${w.id}" aria-pressed="${activePane===w.id}">${esc(paneTitle(w))}${!linked&&w.t==='bible'?' · '+esc(bkShort(winPos(w).b,S.mods.get(w.m)))+' '+winPos(w).c+' ▾':''}</button>`).join('');
+ rail.innerHTML=`<div class="tablist">${tabs}</div>
+ ${current?.t==='bible'?`<button class="linker" aria-pressed="${linked}" data-linkpanes="1" aria-label="Связать прокрутку">${ic('link')}</button>`:''}
+ <button data-windows="1" aria-label="Добавить окно">${ic('plus')}</button>
+ <button aria-label="Закрыть активное окно" ${current?`data-wclose="${current.id}"`:'data-mode="read"'}>${ic('x')}</button>`;
+ const a=rail.querySelector('[aria-pressed=true].tab');if(a)a.parentNode.scrollLeft=a.offsetLeft-12;
+}
+function renderWs(){
+ const ws=$('#ws');arrange();
+ if(!bibles().length){
+  document.body.classList.remove('paired');$('#studyBox').hidden=true;
+  ws.innerHTML='<div class="empty"><h2>Библиотека пуста</h2><button class="btn" data-panel="mods">Добавить перевод</button></div>';return;
+ }
+ if(linked)for(const w of bibleWins())delete w.pos;
+ if(!sideList().some(w=>w.id===activePane))activePane=studying?'study':'';
+ const pair=!!activePane;
+ document.body.classList.toggle('paired',pair);
+ $('#studyBox').hidden=activePane!=='study';
+ renderRail();
+ ws.querySelectorAll(':scope > *').forEach(el=>{if(!S.win.some(w=>w.id===el.dataset.w)){el.querySelector('.wb')?._observer?.disconnect();el.remove()}});
+ for(const [i,w] of S.win.entries()){
+  let el=ws.querySelector('[data-w="'+w.id+'"]');
+  if(!el){el=document.createElement('section');el.className='win';el.dataset.w=w.id;el.innerHTML='<header class="wh"></header><div class="wb"></div>';ws.appendChild(el)}
+  el.classList.toggle('primary',!i);el.classList.toggle('secondary',!!i);el.hidden=i>0&&w.id!==activePane;
+  if(el.hidden)continue;
+  if(i===0&&ws.firstElementChild!==el)ws.prepend(el);
+  renderWin(w,i).then(()=>{
+   if(i&&w.t==='bible'&&linked&&!el.hidden&&el.isConnected){
+    const src=ws.querySelector('.primary .wb'),dst=el.querySelector('.wb');
+    if(src&&src.offsetHeight&&dst.offsetHeight)syncTo(src,dst)
+   }
+  });
+ }
+}
+
+
+deck.append($('#studyBox'));
+studyStyle.textContent+=`
+:root{--roof:calc(54px + env(safe-area-inset-top));--foot:calc(62px + env(safe-area-inset-bottom));--sea:#12675f;--pale:#dcefe9}
+html[data-dark="1"]{--sea:#83d9c7;--pale:#1a3936}
+body #tb,body #modeRow{position:fixed;left:0;right:0;display:flex;align-items:center;color:var(--ink);background:var(--panel);padding-inline:max(10px,calc((100vw - 1080px)/2));gap:4px}
+body #tb{height:var(--roof);border-bottom:1px solid var(--line)}
+body #tb button,body #modeRow button,#rail button,.pick button{display:flex;align-items:center;justify-content:center;gap:5px;background:none;border:0;color:inherit;min-width:40px;min-height:40px;font:600 14px system-ui;cursor:pointer;border-radius:11px}
+body #tb button:disabled{opacity:.28}
+body #tb button:first-child{background:var(--pale);color:var(--sea);padding:6px 12px;max-width:28vw;min-height:34px}
+body #tb .chapter{font-size:18px;margin-right:auto}
+body #tb .chapter svg{width:16px}
+body #modeRow{top:auto;bottom:0;height:var(--foot);padding-block:4px calc(4px + env(safe-area-inset-bottom));border-top:1px solid var(--line);z-index:22}
+body #modeRow button{flex:1;flex-direction:column;font-size:11px;padding:3px;gap:2px;color:var(--ink2);height:100%}
+body #modeRow button.chosen,#rail button[aria-pressed=true]{background:var(--pale);color:var(--sea)}
+#modeRow svg,#rail svg,.pick svg{width:21px;height:21px;flex:none}
+body #ws,body #deck{position:fixed;inset:var(--roof) 0 var(--foot);padding:0;display:block;background:var(--bg)}
+body #deck{pointer-events:none;background:none;z-index:13;display:none}
+body.paired #deck{display:block}
+#ws .win{position:absolute;inset:0;min-width:0;min-height:0}
+#ws .wh,#ws .win[hidden],#studyBox[hidden],body #gm{display:none!important}
+#ws .wb{min-height:0}
+#ws .txt{max-width:755px;margin:auto;padding:8px clamp(16px,4vw,38px) 90px}
+#ws .txt .ct{font:600 1.28em/1.25 Georgia,serif;color:var(--ink);margin:.5em 0 .7em}
+#ws .txt .vn{font:600 .61em system-ui;vertical-align:super;margin-right:6px;color:var(--sea)}
+#ws .txt .pen{display:none}
+#ws .txt .v{cursor:pointer}
+#ws .txt .v.sel{border-radius:4px}
+#rail,#splitLine{position:absolute;pointer-events:auto;display:flex;align-items:center;justify-content:center;background:var(--panel);border-block:1px solid var(--line)}
+#rail{height:46px;gap:1px;padding:2px 6px}
+#rail .tablist{display:flex;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;position:relative;gap:3px}
+#rail button.tab{flex:none;padding-inline:12px;min-height:35px;font-size:13px}
+#splitLine{touch-action:none;cursor:row-resize;z-index:4}
+#splitLine:before{content:"";height:4px;width:48px;border-radius:5px;background:var(--ink3);opacity:.55}
+body[data-axis=y].paired #ws .primary{bottom:calc(var(--other) + 8px)}
+body[data-axis=y] #splitLine{left:0;right:0;top:calc(var(--share) - 8px);height:16px;border-bottom:0}
+body[data-axis=y] #rail{left:0;right:0;top:calc(var(--share) + 8px);border-top:0}
+body[data-axis=y] #ws .secondary{top:calc(var(--share) + 54px)}
+body[data-axis=x].paired #ws .primary{right:calc(var(--other) + 7px)}
+body[data-axis=x] #splitLine{cursor:col-resize;left:calc(var(--share) - 7px);width:14px;top:0;bottom:0;border-inline:1px solid var(--line)}
+body[data-axis=x] #splitLine:before{height:44px;width:4px}
+body[data-axis=x] #rail{left:calc(var(--share) + 7px);top:0;right:0}
+body[data-axis=x] #ws .secondary{left:calc(var(--share) + 7px);top:46px}
+body #studyBox{position:absolute;inset:0;background:var(--panel);color:var(--ink);width:auto;display:flex;flex-direction:column;pointer-events:auto;min-height:0;z-index:1;padding:0}
+body[data-axis=y] #studyBox{top:calc(var(--share) + 54px)}
+body[data-axis=x] #studyBox{left:calc(var(--share) + 7px);top:46px}
+body #tb button{flex:none;height:40px}body #tb .chapter{flex:1;justify-content:flex-start;overflow:hidden}body #tb button:first-child{height:36px}body #studyBox nav button.st,body #studyBox .tools>*{flex:none}body #studyBox nav{flex:none;position:relative}
+body #studyBox .tools{flex:none}
+body #studyBox #studyBody{min-height:0}
+.pick .choice{width:100%;text-align:left;min-height:48px;padding:8px 10px;gap:14px}
+.pick .choice span{flex:1;min-width:0;overflow-wrap:anywhere}
+.pick small{display:block;font-weight:400;color:var(--ink3);margin-top:2px}
+.pick .choice svg:first-child{color:var(--sea)}
+.pick .choice svg:last-child{width:15px;opacity:.5}
+.pick .choice:hover{background:var(--pale)}
+.pick .opened{display:flex}
+.pick .opened .choice{flex:1}
+.pick .sector{margin:12px 10px 4px;color:var(--ink3);font-size:12px;font-weight:600}
+body #bar{bottom:calc(var(--foot) + 6px);width:max-content;max-width:96%;left:50%;right:auto;transform:translateX(-50%);display:none}
+body:not(.studying):not(.paired) #bar.open{display:block}
+body #bar .bar-in{display:flex;flex-wrap:nowrap;background:var(--panel);color:var(--ink);border-color:var(--line);padding:4px 8px}
+body #bar .bar-in button{color:var(--ink);min-height:42px;padding:5px 9px;font:600 13px system-ui}
+body #bar .bar-in svg{width:19px;height:19px}
+body #bar .bar-in .on{color:var(--sea)}
+#actions .bar-in{background:transparent;color:var(--ink);flex-wrap:wrap;box-shadow:none;border:0;justify-content:center}
+#actions .bar-in>*{color:var(--ink)}
+#actions .dots{width:100%;justify-content:center;gap:12px;padding-block:8px}
+#actions .bref{display:none}
+#actions .ab{min-width:70px;padding:9px}
+body .sc-h{background:var(--panel);color:var(--ink)}
+body .sc-h .hb{color:var(--ink)}
+body .sheet .sbody{padding-top:4px}
+body .sheet-ov{z-index:42}
+@media(max-height:470px){:root{--roof:44px;--foot:46px}body #modeRow button{flex-direction:row}body #modeRow{padding:0}body #studyBox .tools{padding:0 5px}}
+
+`;
 /* ---------------- запуск ---------------- */
 (async () => {
   applyStyle();
@@ -1860,12 +2057,27 @@ function syncTo(src, dst) {
 }
 function bindSync(body, w) {
   if (body._sync) return; body._sync = true;
+  body._width=body.clientWidth;
+  const observer=new ResizeObserver(()=>{
+    if(!body.clientWidth||body._width===body.clientWidth)return;
+    body._width=body.clientWidth;
+    const a=body._anchor;
+    if(!a||(linked&&w.id!==S.win[0]?.id))return;
+    const v=body.querySelector('.v[data-v="'+a.v+'"]');
+    if(v)body.scrollTop+=v.getBoundingClientRect().top-body.getBoundingClientRect().top-Math.max(1-v.offsetHeight,a.delta);
+  });
+  observer.observe(body);body._observer=observer;
   body.addEventListener('scroll', () => {
     if (body._set != null && Math.abs(body.scrollTop - body._set) < 2) {body._set = null; return}
     const P = winPos(w);
+    if(body.offsetHeight&&body.clientWidth===body._width){
+      const top=body.getBoundingClientRect().top;
+      const v=Array.from(body.querySelectorAll('.v[data-v]')).find(el=>el.getBoundingClientRect().bottom>top);
+      body._anchor=v?{v:v.dataset.v,delta:v.getBoundingClientRect().top-top}:null;
+    }
     for (const o of bibleWins()) {
-      if (o.id === w.id) continue; const Q = winPos(o); if (Q.b !== P.b || Q.c !== P.c) continue;
-      const ob = (o._wb && o._wb.isConnected) ? o._wb : (o._wb = document.querySelector(`.win[data-w="${o.id}"] .wb`)); if (ob) syncTo(body, ob);
+      if (!linked || !body.offsetHeight || o.id === w.id) continue; const Q = winPos(o); if (Q.b !== P.b || Q.c !== P.c) continue;
+      const ob = (o._wb && o._wb.isConnected) ? o._wb : (o._wb = document.querySelector(`.win[data-w="${o.id}"] .wb`)); if (ob?.offsetHeight) syncTo(body, ob);
     }
   }, {passive: true});
 }
@@ -1875,7 +2087,7 @@ function bindSync(body, w) {
   const ws = $('#ws'); let lp = null, fired = 0;
   ws.addEventListener('pointerdown', e => {
     const v = e.target.closest('.txt .v'); if (!v || e.target.closest('button,.xm,.cmk,a') || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    v.classList.add('press'); lp = {v, x: e.clientX, y: e.clientY, t: setTimeout(() => {fired = Date.now(); try {navigator.vibrate && navigator.vibrate(30)} catch {} v.classList.remove('press'); selVerseAt(v, false); lp = null}, 420)};
+    v.classList.add('press'); lp = {v, x: e.clientX, y: e.clientY, t: setTimeout(() => {fired = Date.now(); try {navigator.vibrate && navigator.vibrate(30)} catch {} v.classList.remove('press'); selVerseAt(v, false);openSheet(refStr(S.sel.b,S.sel.c,S.sel.v),'<div id="actions">'+verseActions+'</div>'); lp = null}, 420)};
   });
   const cancel = () => {if (lp) {clearTimeout(lp.t); lp.v.classList.remove('press'); lp = null}};
   ws.addEventListener('pointermove', e => {if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 10) cancel()});
