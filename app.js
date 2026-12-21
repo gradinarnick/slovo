@@ -1,6 +1,6 @@
 // «Слово» — читалка Библии с модулями MyBible, e-Sword, Zefania, OSIS, BibleQuote, USFM
 import {firebaseConfig} from './config.js';
-const VER = '1.1.0';
+const VER = '1.2.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toast = (t, ms = 2600) => {const e = $('#toast'); e.textContent = t; e.classList.remove('hid'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.add('hid'), ms)};
@@ -46,7 +46,7 @@ const LS = {get(k, d) {try {const v = localStorage.getItem('slovo.' + k); return
 const S = {
   view: 'read', pos: LS.get('pos', {b: 500, c: 1}), main: LS.get('main', 'RST'), par: LS.get('par', []), sel: null,
   tab: LS.get('tab', 'cm'), set: Object.assign({theme: 'mybible', showPen: true, showCmk: true, poetry: true, fs: 22, lh: 1.5, font: 'Literata', vnl: true, showCh: true, showVn: true, showSh: true, showXr: true, ital: true, tapWord: true, dicAuto: true, col: {}, fav: ['strong', 'tapWord'], jred: true, bcol: false, strong: false, morph: false, gkey: '', gmodel: 'gemini-flash-latest', autoTr: false, cmOff: [], syncDir: 'both', layP: {mode: 'col', per: 2}, layL: {mode: 'col', per: 2}}, LS.get('set2', {})),
-  win: LS.get('win', null), dic: LS.get('dic', 'G26'), panel: null,
+  win: LS.get(LS.get('mode','read')==='study'?'studyWin':'win', null), dic: LS.get('dic', 'G26'), panel: null,
   mods: new Map(), // id -> meta {id,type,name,lang,size,info,rtl}
   notes: new Map(LS.get('notes', [])), user: null, ai: LS.get('ai', {}),
 };
@@ -459,7 +459,7 @@ async function fb() {
   const app = a.initializeApp(firebaseConfig, 'slovo');
   const auth = au.getAuth(app); const fs = f.getFirestore(app);
   FB = {au, f, auth, fs};
-  au.getRedirectResult(auth).catch(() => {});
+  au.getRedirectResult(auth).catch(e => toast('Ошибка входа Google · '+(e.code||'повторите вход')));
   au.onAuthStateChanged(auth, u => {S.user = u; startSync(); render()});
   return FB;
 }
@@ -485,7 +485,7 @@ async function signIn() {try {const {au, auth} = await fb(); const p = new au.Go
 async function signOut() {const {au, auth} = await fb(); await au.signOut(auth)}
 
 const nkey = (b, c, v) => `${b}_${c}_${v}`;
-function setNote(b, c, v, patch) {const k = nkey(b, c, v); const n = Object.assign({b, c, v, text: '', color: 0, bm: false}, S.notes.get(k), patch, {t: Date.now()}); S.notes.set(k, n); LS.set('notes', [...S.notes]); push(k)}
+function setNote(b, c, v, patch) {const k = nkey(b, c, v); const n = Object.assign({b, c, v, text: '', color: 0, bm: false}, S.notes.get(k), patch, {t: Date.now()}); S.notes.set(k, n); LS.set('notes', [...S.notes]); push(k); if(studying&&studyTab==='notes')paintStudy()}
 
 /* ---------------- Gemini ---------------- */
 async function gemini(prompt, system) {
@@ -1082,7 +1082,7 @@ function defWins() {
   const bs = bibles(); const rst = bs.find(b => b.id === 'RST')?.id || bs[0]?.id || '';
   return [{id: uid(), t: 'bible', m: rst}];
 }
-const saveWin = () => LS.set('win', S.win);
+const saveWin = () => LS.set(studying?'studyWin':'win', S.win);
 const portrait = () => innerHeight > innerWidth;
 const lay = () => portrait() ? S.set.layP : S.set.layL;
 const BGROUP = [[10, 50, 'Пятикнижие', '#b5651d'], [60, 190, 'Исторические', '#c08a2e'], [220, 260, 'Поэтические', '#5c8a3a'], [270, 280, 'Неканонические', '#8a8a8a'], [290, 340, 'Большие пророки', '#2f7d7a'], [350, 460, 'Малые пророки', '#3a6f9a'], [462, 468, 'Неканонические', '#8a8a8a'], [470, 500, 'Евангелия', '#b03a3a'], [510, 510, 'Деяния', '#c0567d'], [520, 650, 'Послания Павла', '#6a4fb0'], [660, 720, 'Соборные послания', '#3f55c0'], [730, 730, 'Откровение', '#7a2e7a'], [790, 790, 'Неканонические', '#8a8a8a'], [165, 180, 'Неканонические', '#8a8a8a'], [315, 320, 'Неканонические', '#8a8a8a']];
@@ -1142,6 +1142,7 @@ function render() {
 /* ---------------- верхняя панель и меню-сетка как в MyBible ---------------- */
 const GRID = [['act:prev', 'Предыд. глава', 'left'], ['act:next', 'Следующ. глава', 'right'], ['panel:notes', 'Закладки', 'bm'], ['act:reader', 'Читалка', 'lib'], ['addwin:dic', 'Окно словаря', 'dict'], ['addwin:cm', 'Окно коммент.', 'chat'], ['addwin:bible', 'Окно Библии', 'book'], ['panel:search', 'Поиск', 'search'], ['panel:show', 'Показ...', 'check'], ['panel:rec', 'Диктофон', 'mic'], ['panel:mods', 'Модули', 'dl'], ['panel:settings', 'Настройки', 'gear'], ['panel:styles', 'Темы: стили и размеры', 'style'], ['panel:about', 'О программе', 'info']];
 function renderTb() {
+  modeRow();
   const w0 = S.win.find(w => w.t === 'bible'); const m = S.mods.get(w0?.m); const {b, c} = S.pos; const sel = S.sel;
   const nb = S.win.filter(w => w.t === 'bible').length;
   $('#tb').innerHTML = `<button class="tbm" data-wmod="${w0?.id}">${esc(abbr(m))}</button><button class="tbg" data-act="par" aria-label="Второй перевод">=${R.on ? '<i class="rdot"></i>' : ''}</button><button class="tbr" data-act="books">${esc(bkShort(b, m))} ${c}${sel && sel.b === b && sel.c === c ? ':' + sel.v : ''}</button><button data-panel="search" aria-label="Поиск">${ic('search')}</button><button data-act="hback" aria-label="Назад" ${S.hist?.length ? '' : 'class="off"'}>${ic('hist')}</button>${innerWidth >= 900 ? `<button data-act="hfwd" aria-label="Вперёд" ${S.fwd?.length ? '' : 'class="off"'}>${ic('fwd')}</button>` : ''}<button class="${S.gm ? 'on' : ''}" data-act="gm" aria-label="Меню">${ic('more')}</button>`;
@@ -1234,6 +1235,7 @@ function renderNt(body) {
 
 /* нижняя панель действий выделенного стиха */
 function renderBar() {
+  paintStudy();
   const bar = $('#bar'); const s = S.sel;
   if (!s) {bar.classList.remove('open'); return}
   const n = S.notes.get(nkey(s.b, s.c, s.v)) || {};
@@ -1394,7 +1396,7 @@ function pStyles(B) {
 function pSync(B) {
   const u = S.user; const inClaude = /claude\.ai|claudeusercontent/.test(location.host + document.referrer);
   B.innerHTML = `<div class="lst">
-    <div class="row">${ic('user', 'width=22 height=22')}<div class="grow"><b>${u ? esc(u.displayName || u.email) : 'Не подключено'}</b><span>${u ? esc(u.email) + ' · ' + esc(S.sync || '') : 'Вход тем же Google, что и в Gradinarian. Синхронизируются заметки, закладки и подкраска.'}</span></div>${u ? '<button class="btn sec" data-act="out">Отключить</button>' : '<button class="btn" data-act="in">Подключить Google</button>'}</div>
+    <div class="row">${ic('user', 'width=22 height=22')}<div class="grow"><b>${u ? esc(u.displayName || u.email) : 'Не подключено'}</b><span>${u ? esc(u.email) + ' · ' + esc(S.sync || '') : 'Вход через Google включает синхронизацию заметок, закладок и выделений.'}</span></div>${u ? '<button class="btn sec" data-act="out">Отключить</button>' : '<button class="btn" data-act="in">Войти через Google</button>'}</div>
     <h4 class="sub">Направление синхронизации на этом устройстве</h4>
     <div class="seg wrap">${[['both', 'Двусторонняя'], ['up', 'Только выгрузка'], ['down', 'Только загрузка']].map(([k, l]) => `<button data-sdir="${k}" class="${S.set.syncDir === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <p class="muted">Двусторонняя — изменения отправляются и принимаются. «Только выгрузка» экономит батарею: это устройство лишь отправляет. «Только загрузка» — лишь принимает.</p>
@@ -1549,6 +1551,11 @@ document.addEventListener('click', async e => {
   else if (S.gm && t && t.closest('#gm') && !t.dataset.act?.startsWith('gm')) setTimeout(() => {S.gm = false; renderTb()}, 0);
   if (!e.target.closest('.pop') && !(t && t.matches('a[data-href]'))) $('.pop')?.remove();
   if (!t) return; const d = t.dataset;
+  if(d.mode){changeMode(d.mode==='study');return}
+  if(d.study){studyTab=d.study; LS.set('studyTab',studyTab);paintStudy();return}
+  if(d.wordIndex!=null){selectedWord=+d.wordIndex;formOnly=false;paintStudy();return}
+  if(d.formFilter){formOnly=!formOnly;paintStudy();return}
+  if(d.sample){S.srch={q:d.sample,id:S.main,scope:'all',res:null};S.panel='search';renderPanel();return}
   if (t.matches('a[data-href]')) {e.preventDefault(); if (/^https?:/.test(d.href)) {open(d.href, '_blank', 'noopener'); return} linkClick(d.href, t); return}
   if (t.classList.contains('S')) {e.stopPropagation(); strongTap(d.s); return}
   if (d.rec) {recAct(d.rec); return}
@@ -1654,6 +1661,159 @@ document.addEventListener('keydown', e => {
 {let x0 = null, y0 = 0; const ws = $('#ws'); ws.addEventListener('touchstart', e => {if (e.target.closest('.wb') && !e.target.closest('.il')) {x0 = e.touches[0].clientX; y0 = e.touches[0].clientY}}, {passive: true}); ws.addEventListener('touchend', e => {if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; if (Math.abs(dx) > 90 && Math.abs(dy) < 50) step(dx < 0 ? 1 : -1); x0 = null})}
 let rT; addEventListener('resize', () => {clearTimeout(rT); rT = setTimeout(renderWs, 200)});
 const searchRunOrig = searchRun;
+
+
+// Два рабочих режима. Библиотека, позиция и заметки общие.
+let studying = LS.get('mode','read') === 'study', studyTab = LS.get('studyTab','words');
+let studySeq = 0, selectedWord = 0, lastVerse = '', studyWords = [], formOnly = false;
+const studyTabs = {words:'Оригинал', versions:'Переводы', lex:'Словари', hits:'Употребления', refs:'Ссылки', cm:'Комментарии', notes:'Заметки', find:'Поиск'};
+if (!Object.prototype.hasOwnProperty.call(studyTabs,studyTab)) studyTab='words';
+const resumeVerse=LS.get('studyVerse',null);
+if(studying && resumeVerse?.b===S.pos.b && resumeVerse.c===S.pos.c && Number.isInteger(resumeVerse.v)){
+  S.sel=resumeVerse; S.scrollTo=S.sel.v;
+}
+const studyStyle = document.createElement('style');
+studyStyle.textContent = `
+#modeRow,#studyBox{position:fixed;background:var(--panel);color:var(--ink);z-index:12}
+#modeRow{inset:calc(52px + env(safe-area-inset-top)) 0 auto;height:42px;display:flex;align-items:center;padding:4px 8px;gap:3px;border-bottom:1px solid var(--line)}
+#modeRow button,#studyBox button.st{font:600 13px/1.3 system-ui;color:var(--ink);border-radius:9px;padding:8px 10px;white-space:nowrap;border:0;background:transparent;cursor:pointer}
+#modeRow button[aria-pressed=true],#studyBox button.st[aria-pressed=true]{color:white;background:#126b62}
+#modeRow .account{margin-left:auto;overflow:hidden;text-overflow:ellipsis;color:var(--ink);max-width:40%}
+#modeRow .account i{font-style:normal;color:#245abc;background:white;border-radius:50%;padding:1px 5px;margin-right:4px}
+body #ws{top:calc(94px + env(safe-area-inset-top))}
+#studyBox{top:calc(94px + env(safe-area-inset-top));right:0;bottom:0;width:44%;display:flex;flex-direction:column;border-left:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+#studyBox[hidden],body.studying #bar{display:none}
+body.studying #ws{right:44%}
+#studyBox nav,#studyBox .tools{display:flex;overflow:auto;align-items:center;gap:4px;padding:5px 8px;flex:none;border-bottom:1px solid var(--line);scrollbar-width:thin}
+#studyBox .tools{background:var(--bg);white-space:nowrap;font-size:13px}
+#studyBox .tools b{margin-right:auto;padding:0 6px}
+#studyBox .tools button{padding:6px}
+#studyBody{overflow:auto;overscroll-behavior:contain;padding:12px 14px 26px;overflow-wrap:anywhere;flex:1}
+#studyBody .tiles{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#studyBody button.tile{white-space:normal;background:var(--bg);border:1px solid var(--line);max-width:100%}
+#studyBody .tile b{font:23px/1.4 Georgia,serif}
+#studyBody small{display:block;font-size:13px;opacity:.82}
+#studyBody article{padding:10px 0;border-bottom:1px solid var(--line)}
+#studyBody article p{font:18px/1.55 Georgia,serif;margin:5px 0}
+#studyBody button.action{color:var(--ink);background:var(--bg);border:1px solid var(--line);margin:3px;white-space:normal}
+#studyBody article[data-go]{cursor:pointer}
+#scb .row:has([data-act="in"]){flex-wrap:wrap}
+#scb .row:has([data-act="in"]) .grow{min-width:140px}
+#gm{max-height:calc(100dvh - 52px - env(safe-area-inset-top));overflow:auto}
+@media(max-width:800px) and (orientation:portrait){
+body.studying #ws{right:0;bottom:46%}
+#studyBox{top:54%;width:100%;border-top:2px solid var(--line);border-left:0}
+}
+@media(max-width:390px){#modeRow button{padding:8px 6px;font-size:12px}}
+`;
+document.head.append(studyStyle);
+$('#tb').insertAdjacentHTML('afterend','<div id="modeRow"></div>');
+$('#ws').insertAdjacentHTML('afterend','<aside id="studyBox" hidden aria-label="Экзегеза"><nav></nav><div class="tools"></div><div id="studyBody"></div></aside>');
+function modeRow(){
+  document.body.classList.toggle('studying',studying);
+  $('#studyBox').hidden=!studying;
+  $('#modeRow').innerHTML=`<button data-mode="read" aria-pressed="${!studying}">Чтение</button><button data-mode="study" aria-pressed="${studying}">Экзегеза</button><button class="account" aria-label="Аккаунт Google и синхронизация" data-panel="sync"><i>G</i>${esc(S.user?.displayName||S.user?.email||'Войти')}</button>`;
+}
+function changeMode(next){
+  if(next===studying)return;
+  saveWin();
+  studying=next; LS.set('mode',next?'study':'read');
+  S.win=LS.get(next?'studyWin':'win',null);
+  if(!S.win?.length) S.win=[{id:uid(),t:'bible',m:S.main}];
+  S.navWin=null; S.gm=false; closeSheet();
+  if(!S.sel && studying){
+    const body=$('#ws .wb');
+    const first=body&&Array.from(body.querySelectorAll('.txt .v')).find(el=>el.getBoundingClientRect().bottom>body.getBoundingClientRect().top);
+    if(first) S.sel={...S.pos,v:+first.dataset.v};
+  }
+  S.scrollTo=S.sel?.v||null;
+  render();
+}
+const getModules='<button class="st action" data-panel="mods">Открыть модули</button>';
+const studyAction=(id,label)=>`<button class="st action" data-study="${id}">${label}</button>`;
+function paintStudy(){
+  const seq=++studySeq;
+  if(!studying)return;
+  LS.set('studyVerse',S.sel);
+  const box=$('#studyBody'), nav=$('#studyBox nav'), s=S.sel;
+  if(nav.dataset.tab!==studyTab){
+    nav.dataset.tab=studyTab;
+    nav.innerHTML=Object.entries(studyTabs).map(([id,name])=>`<button class="st" data-study="${id}" aria-pressed="${id===studyTab}">${name}</button>`).join('');
+    const active=nav.querySelector('[aria-pressed=true]');
+    nav.scrollLeft=active.offsetLeft-nav.clientWidth/2+active.offsetWidth/2;
+  }
+  $('#studyBox .tools').innerHTML=s?`<b>${esc(refStr(s.b,s.c,s.v))}</b><button class="st" data-act="bm">${S.notes.get(nkey(s.b,s.c,s.v))?.bm?'★':'☆'} Закладка</button><button class="st" data-act="copyv">Копия</button><button class="st" data-balloon="ai">ИИ</button>`:'Выберите стих в тексте Библии';
+  box.scrollTop=0;
+  if(!s){box.innerHTML='Нажмите на стих для разбора. '+studyAction('find','Поиск по Библии');if(studyTab!=='find')return}
+  const key=s?[s.b,s.c,s.v].join(':'):'';
+  if(key!==lastVerse){selectedWord=0;formOnly=false;lastVerse=key}
+  box.innerHTML='<span class="spin"></span>';
+  studyContent(s,studyTab,seq).then(html=>{if(seq===studySeq)box.innerHTML=html}).catch(()=>{if(seq===studySeq)box.innerHTML='Не удалось прочитать модуль. '+getModules});
+}
+async function studyContent(s,tab,seq){
+  if(tab==='find')return `<b>Поиск по Библии</b><p>Выберите пример, затем измените запрос и нажмите «Искать».</p>${['.вера любовь','/милость благодать',"'в начале",'Ин 1:1','G3056'].map((q,i)=>`<p>${['Все слова','Любое слово','Точная фраза','Ссылка','Номер Стронга'][i]}<br><button class="st action" data-sample="${esc(q)}">${esc(q)}</button></p>`).join('')}`;
+  const {b,c,v}=s, he=!isNT(b);
+  if(tab==='notes')return `<button class="st action" data-balloon="nt">Редактировать заметку</button><article style="white-space:pre-wrap">${esc(S.notes.get(nkey(b,c,v))?.text||'Заметок к этому стиху пока нет.')}</article><button class="st action" data-panel="notes">Все заметки</button>`;
+  if(tab==='cm'){
+    const list=await comments(b,c,v);
+    return list.map(x=>`<article><b>${esc(x.mod.name)} · ${esc(x.label)}</b><div>${safeHtml(x.r.text)}</div></article>`).join('')||'Нет комментариев к этому стиху. '+getModules;
+  }
+  if(tab==='versions'){
+    const rows=await Promise.all(bibles().filter(m=>m.present?.includes(b)).map(async m=>{
+      const row=(await verseText(m.id,b,c,v).catch(()=>[]))[0];
+      return `<article><b>${esc(m.name)}</b><p dir="auto">${esc(row?plain(row.text):'Нет стиха с этим номером')}</p></article>`;
+    }));
+    return '<small>Сопоставление по номеру стиха. Нумерация переводов может отличаться.</small>'+rows.join('')+getModules;
+  }
+  if(tab==='refs'){
+    const list=await xrefs(b,c,v);
+    return (await Promise.all(list.map(async x=>{
+      const {book_to:B,chapter_to:C,verse_to_start:V,verse_to_end:E}=x;
+      const text=(await verseText(S.main,B,C,V,E||V).catch(()=>[])).map(r=>plain(r.text)).join(' ');
+      return `<article data-go="${+B}:${+C}:${+V}"><b>${esc(refStr(B,C,V,E))}</b><p>${esc(text)}</p></article>`;
+    }))).join('')||'Нет перекрёстных ссылок. '+getModules;
+  }
+  const original=await origWords(b,c,v);
+  if(seq!==studySeq)return '';
+  studyWords=original?.w||[];
+  if(!studyWords.length)return 'Для этого стиха нет размеченного оригинала. '+getModules+studyAction('versions','Сравнить переводы');
+  const x=studyWords[selectedWord]||studyWords[0];
+  const label=`<b dir="auto">${esc(x.word)}</b> · ${esc(x.strong||'без номера')} · ${esc(original.m.name)}`;
+  if(tab==='words'){
+    const tiles=studyWords.map((w,i)=>`<button class="st tile" data-word-index="${i}" aria-pressed="${w===x}"><b dir="auto">${esc(w.word)}</b><small dir="auto">${esc(w.gloss)}</small><small>${esc(w.strong)}</small></button>`).join('');
+    return `${label}<article><div>${esc([x.lemma,x.translit,x.gloss].filter(Boolean).join(' · '))}</div><div>${esc(x.morph?morph(x.morph,he):'Нет морфологической разметки')}</div><small>${esc(x.morph)}</small></article>${studyAction('lex','Словари')}${studyAction('hits','Употребления')}<div class="tiles" dir="${he?'rtl':'ltr'}">${tiles}</div>`;
+  }
+  if(!x.strong)return label+'<p>Нет номера Стронга.</p>'+studyAction('words','К словам');
+  if(tab==='lex'){
+    const entries=await lexicon(x.strong);
+    return label+'<br>'+studyAction('hits','Употребления')+(entries.map(e=>`<article><b>${esc(e.m.name)}</b><div>${safeHtml(e.r.definition)}</div></article>`).join('')||'Статья не найдена. '+getModules);
+  }
+  const d=await db(original.m.id);
+  const exact=formOnly&&x.morph;
+  const where=' FROM words WHERE strong=?'+(exact?' AND morph=?':'');
+  const params=exact?[x.strong,x.morph]:[x.strong];
+  const count=q(d,'SELECT count(*) n'+where,params)[0].n;
+  const rows=q(d,'SELECT book_number b,chapter c,verse v,word,morph'+where+' ORDER BY book_number,chapter,verse,pos LIMIT 200',params);
+  return label+'<br>'+(x.morph?`<button class="st action" data-form-filter="1">${exact?'Все формы':'Только '+esc(x.morph)}</button>`:'')+`<p>Вхождений — ${count}${count>200?' · показаны первые 200':''}${exact?' · '+esc(x.morph):''}</p>`+rows.map(r=>`<article data-go="${+r.b}:${+r.c}:${+r.v}"><b>${esc(refStr(r.b,r.c,r.v))}</b> · <bdi>${esc(r.word)}</bdi> · ${esc(r.morph)}</article>`).join('');
+}
+$('#ws').addEventListener('click',e=>{
+  if(!studying||e.target.closest('button,a,.xm,.cmk'))return;
+  const el=e.target.closest('.txt .v');
+  if(!el||window.getSelection()?.toString())return;
+  selVerseAt(el,false);
+  const code=e.target.closest('[data-strong],.S');
+  if(code){
+    e.stopPropagation();
+    const id=code.dataset.strong||code.dataset.s;
+    const key=lastVerse, token=studySeq;
+    origWords(S.sel.b,S.sel.c,S.sel.v).then(o=>{
+      if(token!==studySeq||lastVerse!==key)return;
+      const idx=o?.w.findIndex(w=>w.strong===id)??-1;
+      if(idx<0){strongPopup(id);return}
+      selectedWord=idx;studyTab='words';paintStudy();
+    }).catch(()=>toast('Не удалось открыть оригинал'));
+  }
+});
 
 /* ---------------- запуск ---------------- */
 (async () => {
