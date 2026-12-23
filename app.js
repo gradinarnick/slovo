@@ -1,6 +1,6 @@
 // «Слово» — читалка Библии с модулями MyBible, e-Sword, Zefania, OSIS, BibleQuote, USFM
 import {firebaseConfig} from './config.js';
-const VER = '1.3.0';
+const VER = '2.0.0-beta.1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toast = (t, ms = 2600) => {const e = $('#toast'); e.textContent = t; e.classList.remove('hid'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.add('hid'), ms)};
@@ -31,17 +31,24 @@ const idb = (() => {
   let p;
   const open = () => p ||= new Promise((res, rej) => {const r = indexedDB.open('slovo', 1); r.onupgradeneeded = () => {const d = r.result; d.createObjectStore('mods'); d.createObjectStore('kv')}; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error)});
   const tx = async (st, mode, fn) => {const d = await open(); return new Promise((res, rej) => {const t = d.transaction(st, mode); const s = t.objectStore(st); const r = fn(s); t.oncomplete = () => res(r?.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error)})};
-  const mem = {mods: new Map(), kv: new Map()};
-  let broken = false;
-  const safe = (real, fb) => async (...a) => {if (!broken) {try {return await real(...a)} catch (e) {broken = true; window.__idbBroken = true; p = null}} return fb(...a)};
+  const safe = real => async (...a) => {
+    try{return await real(...a)}
+    catch(e){p=null;warnStorage();throw e}
+  };
   return {
-    get: safe((st, k) => tx(st, 'readonly', s => s.get(k)), (st, k) => mem[st].get(k)),
-    set: safe((st, k, v) => tx(st, 'readwrite', s => s.put(v, k)), (st, k, v) => {mem[st].set(k, v)}),
-    del: safe((st, k) => tx(st, 'readwrite', s => s.delete(k)), (st, k) => {mem[st].delete(k)}),
-    keys: safe(st => tx(st, 'readonly', s => s.getAllKeys()), st => [...mem[st].keys()]),
+    get: safe((st,k)=>tx(st,'readonly',s=>s.get(k))),
+    set: safe((st,k,v)=>tx(st,'readwrite',s=>s.put(v,k))),
+    del: safe((st,k)=>tx(st,'readwrite',s=>s.delete(k))),
+    keys: safe(st=>tx(st,'readonly',s=>s.getAllKeys())),
   };
 })();
-const LS = {get(k, d) {try {const v = localStorage.getItem('slovo.' + k); return v == null ? d : JSON.parse(v)} catch {return d}}, set(k, v) {try {localStorage.setItem('slovo.' + k, JSON.stringify(v))} catch {}}};
+function warnStorage(){
+ if($('#storageWarn'))return;
+ const el=document.createElement('div');el.id='storageWarn';el.setAttribute('role','alert');
+ el.innerHTML='Не удалось сохранить данные. Проверьте место на устройстве. <button data-panel="data">Сделать копию</button> <button aria-label="Закрыть">×</button>';
+ el.onclick=()=>el.remove();document.body.append(el);
+}
+const LS = {get(k, d) {try {const v = localStorage.getItem('slovo.' + k); return v == null ? d : JSON.parse(v)} catch {return d}}, set(k, v) {try {localStorage.setItem('slovo.' + k, JSON.stringify(v));return true} catch {warnStorage();return false}}};
 
 const S = {
   view: 'read', pos: LS.get('pos', {b: 500, c: 1}), main: LS.get('main', 'RST'), par: LS.get('par', []), sel: null,
@@ -56,7 +63,7 @@ if (!LS.get('lay3', 0)) {S.set.layL = {mode: 'col', per: 2}; S.set.layP = {mode:
 
 /* ---------------- SQLite ---------------- */
 let SQL;
-const sqlReady = (async () => {SQL = await initSqlJs({locateFile: f => "https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/" + f})})();
+const sqlReady = (async () => {SQL = await initSqlJs({locateFile: f => './vendor/' + f})})();
 const DBS = new Map();
 async function db(id) {
   if (DBS.has(id)) return DBS.get(id);
@@ -310,7 +317,7 @@ async function importFile(name, buf, src = 'file') {
       return out;
     }
     if (Object.keys(files).some(n => /bibleqt\.ini$/i.test(n))) {const r = await fromBibleQuote(zip, files); out.push(await storeConverted(r, r.id || modIdFrom(name)))}
-    else for (const n of Object.keys(files)) {if (files[n].dir || /(^|\/)\.|__MACOSX/.test(n)) continue; try {out.push(...await importFile(n, await files[n].async('uint8array'), src))} catch (e) {console.warn(n, e)}}
+    else for (const n of Object.keys(files)) {if (files[n].dir || /(^|\/)\.|__MACOSX/.test(n)) continue; try {out.push(...await importFile(n, await files[n].async('uint8array'), src))} catch (e) {importErrors.push(n+' — '+e.message)}}
     return out;
   }
   if (head.startsWith('SQLite format 3')) {
@@ -464,6 +471,8 @@ async function fb() {
   return FB;
 }
 let unsub = null;
+addEventListener('online',()=>{if(S.user&&FB)startSync();else fb().catch(()=>syncState('без синхронизации'))});
+addEventListener('offline',()=>syncState('офлайн'));
 function startSync() {
   unsub?.(); unsub = null; if (!S.user || !FB) {syncState('офлайн'); return}
   const {f, fs} = FB; const col = f.collection(fs, 'users', S.user.uid, 'bible_notes');
@@ -473,19 +482,30 @@ function startSync() {
     if (S.set.syncDir !== 'up') for (const d of snap.docs) {const r = d.data(); const loc = S.notes.get(d.id); if (!loc || (r.t || 0) > (loc.t || 0)) {S.notes.set(d.id, r); ch = true}}
     const remote = new Set(snap.docs.map(d => d.id));
     if (S.set.syncDir !== 'down') for (const [id, n] of S.notes) if (!remote.has(id) || (n.t || 0) > (snap.docs.find(d => d.id === id)?.data().t || 0)) push(id);
-    LS.set('notes', [...S.notes]); syncState('синхронизировано ' + new Date().toLocaleTimeString('ru', {hour: '2-digit', minute: '2-digit'})); if (ch) render();
+    LS.set('notes', [...S.notes]); syncState(!navigator.onLine?'офлайн':pending.size?'сохранение…':'синхронизировано ' + new Date().toLocaleTimeString('ru', {hour: '2-digit', minute: '2-digit'})); if (ch) render();
   }, e => syncState(e.code === 'permission-denied' ? 'нет доступа к базе' : 'ошибка синхронизации'));
   // ключ Gemini из Gradinarian, если свой не задан
   if (!S.set.gkey) f.getDoc(f.doc(fs, 'users', S.user.uid)).then(d => {const k = d.data()?.settings?.geminiKey; if (k) {S.set.gkey = k; S.set.gFrom = 'gradinarian'; saveSet(); render()}}).catch(() => {});
 }
 const pending = new Set(); let pushT;
-function push(id) {if (S.set.syncDir === 'down') return; pending.add(id); clearTimeout(pushT); pushT = setTimeout(async () => {if (!S.user || !FB) return; const {f, fs} = FB; for (const k of [...pending]) {pending.delete(k); const n = S.notes.get(k); try {await f.setDoc(f.doc(fs, 'users', S.user.uid, 'bible_notes', k), n)} catch (e) {syncState('ошибка сохранения')}}}, 600)}
+function push(id) {if (S.set.syncDir === 'down') return; pending.add(id); clearTimeout(pushT); pushT = setTimeout(async () => {if (!S.user || !FB) return; const {f, fs} = FB; for (const k of [...pending]) {pending.delete(k); const n = S.notes.get(k); try {await f.setDoc(f.doc(fs, 'users', S.user.uid, 'bible_notes', k), n)} catch (e) {pending.add(k);syncState('ошибка сохранения');toast('Нет синхронизации. Проверьте соединение')}}}, 600)}
 function syncState(t) {S.sync = t; const e = $('#sync'); if (e) e.textContent = t}
 async function signIn() {try {const {au, auth} = await fb(); const p = new au.GoogleAuthProvider(); p.setCustomParameters({prompt: 'select_account'}); try {await au.signInWithPopup(auth, p)} catch (e) {if (/popup-blocked|not-supported/.test(e.code)) await au.signInWithRedirect(auth, p); else if (!/popup-closed|cancelled/.test(e.code)) toast('Не получилось войти: ' + (e.code || e.message))}} catch (e) {toast('Нет связи с сервером входа')}}
 async function signOut() {const {au, auth} = await fb(); await au.signOut(auth)}
 
 const nkey = (b, c, v) => `${b}_${c}_${v}`;
-function setNote(b, c, v, patch) {const k = nkey(b, c, v); const n = Object.assign({b, c, v, text: '', color: 0, bm: false}, S.notes.get(k), patch, {t: Date.now()}); S.notes.set(k, n); LS.set('notes', [...S.notes]); push(k); if(studying&&studyTab==='notes')paintStudy()}
+let snapshotQueue=Promise.resolve();
+function snapshotNotes(){
+ const today=new Date().toLocaleDateString('sv-SE');
+ if(!S.notes.size||LS.get('snapDay','')===today)return;
+ const notes=[...S.notes];
+ snapshotQueue=snapshotQueue.then(async()=>{
+   const prev=await idb.get('kv','noteSnaps')||[];
+   if(!prev.some(s=>s.day===today))await idb.set('kv','noteSnaps',[{day:today,t:Date.now(),notes},...prev].slice(0,3));
+   LS.set('snapDay',today)
+ }).catch(()=>warnStorage());
+}
+function setNote(b, c, v, patch) {snapshotNotes();const k = nkey(b, c, v); const n = Object.assign({b, c, v, text: '', color: 0, bm: false}, S.notes.get(k), patch, {t: Date.now()}); S.notes.set(k, n); LS.set('notes', [...S.notes]);snapshotNotes(); push(k); if(studying&&studyTab==='notes')paintStudy()}
 
 /* ---------------- Gemini ---------------- */
 async function gemini(prompt, system) {
@@ -566,7 +586,7 @@ async function lexicon(code) {
 }
 async function concordance(code) {
   code = String(code).toUpperCase().replace(/^([GH])0+/, '$1');
-  for (const m of bibles().filter(m => m.words)) {const d = await db(m.id); const r = q(d, 'SELECT book_number b,chapter c,verse v,word FROM words WHERE strong=? ORDER BY book_number,chapter,verse LIMIT 3000', [code]); if (r.length) return {m, r}}
+  for (const m of bibles().filter(m => m.words)) {const d = await db(m.id); const r = q(d, 'SELECT book_number b,chapter c,verse v,word FROM words WHERE strong=? ORDER BY book_number,chapter,verse', [code]); if (r.length) return {m, r}}
   return null;
 }
 
@@ -678,7 +698,7 @@ async function searchRun(qs, id, scope) {
           const [c,v,form,root,tag] = st.get();
           if (!lemma(root) || !morph(tag)) continue;
           total++;
-          if (rows.length < 300) rows.push({b,c,v,p:form+' · '+root+tag});
+          rows.push({b,c,v,p:form+' · '+root+tag});
         }
       } finally {st.free()}
       await new Promise(resolve=>setTimeout(resolve,0));
@@ -706,7 +726,7 @@ async function searchRun(qs, id, scope) {
             const [c,v,word,tag] = st.get();
             if (tag && matches(tag)) {
               total++;
-              if (rows.length < 300) rows.push({b,c,v,word,p:word});
+              rows.push({b,c,v,word,p:word});
             }
           }
         } finally {st.free()}
@@ -809,7 +829,11 @@ async function rdEpub(buf) {
       if (t2.length > 1) {toc.length = 0; toc.push(...t2)}
     }
   } catch {}
-  return {title, author, secs, toc};
+  let cover;
+  const item=Object.values(man).find(n=>n.getAttribute('properties')?.includes('cover-image'))||man[opf.querySelector('meta[name="cover"]')?.getAttribute('content')];
+  const img=item&&zip.file(resolve(item.getAttribute('href')));
+  if(img&&/\.(jpe?g|webp|png)$/i.test(img.name))cover=await img.async('blob');
+  return {title, author, secs, toc,cover};
 }
 async function rdFb2(buf) {
   let txt = new TextDecoder('utf-8').decode(buf); const enc = (txt.match(/encoding="([^"]+)"/) || [])[1];
@@ -847,16 +871,35 @@ async function rdDocx(buf) {
   flush(curTitle); return {title: '', author: '', secs: secs.length ? secs : [''], toc};
 }
 let rdPdfLib;
-async function rdPdf(buf) {
+async function loadPdfEngine(){
   if (!rdPdfLib) {
-    await new Promise((res, rej) => {const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'; s.onload = res; s.onerror = () => rej(new Error('Не удалось загрузить pdf.js')); document.head.appendChild(s)});
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; rdPdfLib = pdfjsLib;
+    rdPdfLib=await import('./vendor/pdf.min.mjs');
+    rdPdfLib.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs',import.meta.url).href;
   }
-  const pdf = await rdPdfLib.getDocument({data: buf.slice(0)}).promise; const secs = [], toc = [];
-  const per = 5; let cur = [], n = 0;
+}
+async function displayScan(el,id){
+ try{
+  await loadPdfEngine();
+  const data=await idb.get('kv','book:'+id);
+  const pdf=await rdPdfLib.getDocument({data,isEvalSupported:false}).promise;
+  try{
+   const page=await pdf.getPage(+el.dataset.scan);
+   const initial=page.getViewport({scale:1});
+   const viewport=page.getViewport({scale:Math.min(1500/initial.width,2000/initial.height)});
+   const canvas=document.createElement('canvas');canvas.width=viewport.width;canvas.height=viewport.height;canvas.style.width='100%';
+   await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
+   el.replaceChildren(canvas)
+  } finally{await pdf.destroy()}
+ }catch{el.textContent='Не удалось показать скан этой страницы.'}
+}
+async function rdPdf(buf){
+  await loadPdfEngine();
+  const pdf = await rdPdfLib.getDocument({data: buf.slice(0),isEvalSupported:false}).promise; const secs = [], toc = [];
+  const per = 1; let cur = [], n = 0;
   for (let i = 1; i <= pdf.numPages; i++) {
     const tc = await (await pdf.getPage(i)).getTextContent(); let line = '', y = null, paras = [];
-    for (const it of tc.content) {
+    for (const it of tc.items) {
+      if(typeof it.str!=="string")continue;
       if (y != null && Math.abs(it.transform[5] - y) > 2) {paras.push(line); line = ''}
       line += it.str + (it.hasEOL ? ' ' : ''); y = it.transform[5];
     }
@@ -865,9 +908,10 @@ async function rdPdf(buf) {
     const mx = Math.max(...paras.map(p => p.length), 1); let acc = '';
     for (const p of paras) {acc += (acc && !/-$/.test(acc) ? ' ' : '') + p.trim(); acc = acc.replace(/-$/, ''); if (/[.!?»:]$/.test(acc) && p.length < mx * 0.8) {cur.push(`<p data-p="${n++}">${esc(acc.trim())}</p>`); acc = ''}}
     if (acc.trim()) cur.push(`<p data-p="${n++}">${esc(acc.trim())}</p>`);
-    if (i % per === 0 || i === pdf.numPages) {secs.push(cur.join('')); toc.push({t: `Страницы ${i - per + 1 > 0 ? Math.max(1, i - per + 1) : 1}–${i}`, i: secs.length - 1}); cur = []; n = 0}
+    if(!cur.length)cur.push(`<div data-scan="${i}">Страница без текстового слоя. Открываю изображение…</div>`);
+    if (i % per === 0 || i === pdf.numPages) {secs.push(cur.join('')); toc.push({t: `Страница ${i}`, i: secs.length - 1}); cur = []; n = 0}
   }
-  return {title: '', author: '', secs, toc};
+  await pdf.destroy();return {title: '', author: '', secs, toc};
 }
 function rdTxt(txt, kind) {
   const secs = [], toc = []; let cur = [], n = 0, title = '';
@@ -905,6 +949,7 @@ async function rdAdd(file) {
     toast('Читаю «' + file.name + '»…', 8000);
     const buf = await file.arrayBuffer(); const p = await rdParse(file.name, buf.slice(0));
     const id = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    if(p.cover){await saveCover(id,p.cover).catch(()=>{});delete p.cover}
     await idb.set('kv', 'book:' + id, buf); await idb.set('kv', 'bookp:' + id, p);
     RD.books.unshift({id, title: p.title || file.name.replace(/\.[^.]+$/, ''), author: p.author || '', kind: RD_KIND(file.name), size: file.size, added: Date.now(), secs: p.secs.length, last: {s: 0, y: 0}}); rdSave(); toast('Добавлено');
   } catch (e) {console.error(e); toast('Не удалось открыть: ' + (e.message || e), 5000)}
@@ -916,11 +961,127 @@ function rdRoot() {
 }
 function openReader() {rdLibrary()}
 function rdClose() {$('#rd')?.remove(); document.removeEventListener('selectionchange', rdSelChange); RD.cur = null}
+const localBooks=()=>LS.get('verseBooks',[]);
+const verseKey=s=>nkey(s.b,s.c,s.v);
+function linkBook(){
+ const c=RD.cur;
+ if(!c)return;
+ const raw=prompt('К какому стиху привязать этот раздел?',S.sel?refStr(S.sel.b,S.sel.c,S.sel.v):bkShort(S.pos.b)+' '+S.pos.c+':1');
+ if(!raw)return;
+ const p=bwReference(raw,S.pos);
+ if(!p||!p.c||!p.v||p.v!==p.end)return toast('Укажите один стих, например Ин 1:1');
+ const refs=localBooks(),k=verseKey(p);
+ const rec={k,id:c.id,s:c.s,y:$('#rd .rdb').scrollTop,label:c.p.toc?.find(x=>x.i===c.s)?.t||'Раздел '+(c.s+1)};
+ const next=refs.filter(x=>!(x.k===k&&x.id===c.id&&x.s===c.s));
+ if(LS.set('verseBooks',[rec,...next]))toast('Сохранено · '+refStr(p.b,p.c,p.v));
+}
+async function openSection(id,section,y=0){
+ if(!RD.books.some(b=>b.id===id))return toast('Добавьте книгу в библиотеку');
+ rdRoot();await rdOpen(id);if(RD.cur?.id!==id)return;
+ rdGo(section);$('#rd .rdb').scrollTop=y;
+}
+function librarySearch(root){
+ const body=root.querySelector('.rdb');body.onscroll=null;clearTimeout(body._t);body.className='rdb';
+ if(!RD.books.length)return;
+ body.insertAdjacentHTML('afterbegin','<div class="libsearch"><input type="search" id="libraryFilter" placeholder="Искать во всех книгах" aria-label="Поиск по библиотеке"></div><div id="libResults"></div>');
+ const input=$('#libraryFilter'),out=$('#libResults'),list=body.querySelector('.rdlib');
+ let seq=0,timer;
+ input.oninput=()=>{
+   clearTimeout(timer);const token=++seq,query=normText(input.value);
+   list.hidden=query.length>=2;out.innerHTML='';
+   if(!list.hidden)return;
+   out.textContent='Ищу…';
+   timer=setTimeout(async()=>{
+    const matches=[];let skipped=0;
+    for(const book of RD.books){
+     if(token!==seq||!out.isConnected)return;
+     if(normText(book.title+' '+book.author).includes(query))matches.push({book,i:0,sn:'Название или автор'});
+     const parsed=await idb.get('kv','bookp:'+book.id).catch(()=>null);
+     if(!parsed){skipped++;continue}
+     for(let i=0;i<parsed.secs.length;i++){
+      if(i%25===0){await new Promise(r=>setTimeout(r,0));if(token!==seq||!out.isConnected)return}
+      const txt=rdText(parsed.secs[i]),at=normText(txt).indexOf(query);
+      if(at>=0)matches.push({book,i,sn:txt.slice(Math.max(0,at-38),at+query.length+66)});
+     }
+    }
+    if(token!==seq)return;
+    out.innerHTML='<p>Совпадений по разделам и заголовкам — '+matches.length+(skipped?' · недоступно книг '+skipped:'')+'</p>';
+    let page=0;
+    function draw(){
+      out.querySelector('.nextResults')?.remove();
+      const section=matches.slice(page,page+30);page+=section.length;
+      out.insertAdjacentHTML('beforeend',section.map(({book,i,sn})=>`<button class="libhit" data-rd="result" data-id="${esc(book.id)}" data-i="${i}"><b>${esc(book.title)} · ${i+1}</b><span>${esc(sn)}</span></button>`).join(''));
+      if(page<matches.length){const more=document.createElement('button');more.className='btn nextResults';more.textContent='Ещё';more.onclick=draw;out.append(more)}
+    }
+    draw();
+   },260);
+ };
+ for(const book of RD.books){
+   const slot=Array.from(list.querySelectorAll('.rdbk')).find(e=>e.dataset.id===book.id)?.querySelector('.rdcov');
+   if(!slot)continue;
+   slot.textContent=book.title.slice(0,1).toUpperCase();
+   slot.style.background=['#365a54','#705041','#384763','#783f4a'][book.title.length%4];
+   idb.get('kv','cover:'+book.id).then(src=>{if(src&&slot.isConnected){const im=new Image();im.src=src;im.alt='';slot.replaceChildren(im)}}).catch(()=>{});
+ }
+}
+const normText=s=>s.trim().toLocaleLowerCase().replaceAll('ё','е');
+async function saveCover(id,source){
+ if(!source)return;
+ const img=await createImageBitmap(source);
+ const canvas=document.createElement('canvas');canvas.width=128;canvas.height=182;
+ canvas.getContext('2d').drawImage(img,0,0,128,182);img.close();
+ await idb.set('kv','cover:'+id,canvas.toDataURL('image/jpeg',.78));
+}
+async function addStudyModule(file){
+ const data=JSON.parse(await file.text());
+ if(!['syntax','variants'].includes(data.type)||!data.title||!Array.isArray(data.entries)||!data.entries.length)throw Error('Нужен JSON с типом syntax или variants, названием и записями');
+ const index={};
+ for(const row of data.entries){
+   const p=bwReference(String(row.ref||''),S.pos);
+   if(!p||!p.c||!p.v||p.end!==p.v||!String(row.ref).includes(':')||typeof row.text!=='string'||!row.text.trim())throw Error('Проверьте запись '+String(row.ref));
+   (index[verseKey(p)]||=[]).push({text:row.text,source:String(row.source||'')});
+ }
+ const key='study:'+data.type+':'+String(data.title).trim();
+ await idb.set('kv',key,{title:String(data.title),index});
+ return String(data.title);
+}
+async function extraStudy(tab,b,c,v){
+ const k=nkey(b,c,v);
+ if(tab==='books'){
+   const refs=localBooks().filter(r=>r.k===k&&RD.books.some(b=>b.id===r.id));
+   return (refs.map(r=>`<article><button class="st action" data-book-ref="${esc(r.id)}" data-sec="${+r.s}" data-y="${+r.y}">${esc(RD.books.find(b=>b.id===r.id).title)} · ${esc(r.label)}</button><button class="st action" data-unlink="${esc(r.id)}" data-sec="${+r.s}">Отвязать</button></article>`).join('')||'<p>Откройте книгу и нажмите «Связать со стихом».</p>')+'<button class="st action" data-act="reader">Библиотека</button>';
+ }
+ if(tab==='mt'){
+   if(isNT(b))return 'Для сравнения откройте стих Ветхого Завета.';
+   const all=bibles().filter(m=>m.present?.includes(b));
+   const choose=(key,title,rx)=>{const m=all.find(m=>m.id===LS.get(key,''))||all.find(m=>rx.test(m.id+' '+m.name));
+    return [m,`<label class="source">${title}<select data-source="${key}"><option value="">Выбрать модуль</option>${all.map(x=>`<option value="${esc(x.id)}" ${x===m?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`]};
+   const panels=[choose('mtBook','Масоретский текст',/\b(WLC|BHS|WTT|BHT)\b|масорет/i),choose('lxxBook','Септуагинта',/\bLXX\b|septuagint|септуагинт/i)];
+   return '<small>Сравнение по номеру стиха. Нумерация может различаться.</small>'+(await Promise.all(panels.map(async([m,label])=>{
+    const row=m&&(await verseText(m.id,b,c,v))[0];
+    return label+(row?`<article><p dir="auto">${esc(plain(row.text))}</p></article>`:m?'Стих отсутствует':'Подключите текст в модулях.');
+   }))).join('')+getModules;
+ }
+ const keys=(await idb.keys('kv')).filter(x=>String(x).startsWith('study:'+tab+':'));
+ const parts=[];
+ for(const key of keys){
+   const source=await idb.get('kv',key);
+   for(const row of source.index[k]||[])parts.push(`<article><b>${esc(source.title)}</b><p dir="auto">${esc(row.text)}</p><small>${esc(row.source)}</small></article>`);
+ }
+ if(tab==='syntax'){
+   const o=await origWords(b,c,v);
+   if(o?.w?.length)parts.push('<h4>Грамматические формы</h4>'+o.w.map(x=>`<article><b dir="auto">${esc(x.word)}</b> · ${esc(x.lemma||'')}<br>${esc(x.morph?morph(x.morph,!isNT(b)):'Без разметки')}</article>`).join(''));
+ }
+ return (!keys.length?'<p>Для этого раздела загрузите разметку JSON через «Модули».</p>':!parts.length?'В подключённых материалах нет записи для этого стиха.':'')+parts.join('')+getModules;
+}
+document.addEventListener('change',e=>{if(['mtBook','lxxBook'].includes(e.target.dataset.source)){LS.set(e.target.dataset.source,e.target.value);paintStudy()}});
+
 function rdLibrary() {
   const r = rdRoot(); RD.cur = null;
-  r.querySelector('.rdh').innerHTML = `<button class="rdx" data-rd="close" aria-label="Закрыть">${ic('rdleft')}</button><b class="rdt">Читалка</b><label class="rdadd">${ic('plus')} Добавить<input type="file" id="rdFile" hidden multiple accept=".epub,.fb2,.docx,.pdf,.txt,.md,.markdown,.html,.htm,.xhtml,.rtf,.zip"></label>`;
+  r.querySelector('.rdh').innerHTML = `<button class="rdx" data-rd="close" aria-label="Закрыть">${ic('rdleft')}</button><b class="rdt">Библиотека</b><label class="rdadd">${ic('plus')} Добавить<input type="file" id="rdFile" hidden multiple accept=".epub,.fb2,.docx,.pdf,.txt,.md,.markdown,.html,.htm,.xhtml,.rtf,.zip"></label>`;
   const bs = RD.books;
   r.querySelector('.rdb').innerHTML = bs.length ? `<div class="rdlib">${bs.map(b => `<div class="rdbk" data-rd="open" data-id="${b.id}"><div class="rdcov">${esc(b.kind)}</div><div class="rdinf"><b>${esc(b.title)}</b><span>${esc(b.author || '')}</span><span class="rdprog"><i style="width:${Math.round(100 * ((b.last?.s || 0) + (b.last?.f || 0)) / Math.max(1, b.secs))}%"></i></span></div><button class="rdmore" data-rd="del" data-id="${b.id}" aria-label="Удалить">${ic('rdtrash')}</button></div>`).join('')}</div>` : `<div class="rdempty">${ic('lib')}<h3>Здесь будут ваши книги</h3><p>Форматы: EPUB, FB2, DOCX, PDF, TXT, MD, HTML, RTF.<br>Можно выделять текст, красить и писать заметки.</p></div>`;
+  librarySearch(r);
   r.querySelector('#rdFile').onchange = async e => {for (const f of e.target.files) await rdAdd(f); rdLibrary()};
 }
 async function rdOpen(id) {
@@ -934,7 +1095,8 @@ function rdView(restore) {
   const r = rdRoot(), c = RD.cur; if (!c) return;
   r.querySelector('.rdh').innerHTML = `<button class="rdx" data-rd="lib" aria-label="К библиотеке">${ic('rdleft')}</button><b class="rdt">${esc(c.meta.title)}</b><button data-rd="toc" aria-label="Оглавление">${ic('menu')}</button><button data-rd="find" aria-label="Поиск">${ic('search')}</button><button data-rd="notes" aria-label="Заметки">${ic('note')}</button><button data-rd="fs" aria-label="Шрифт">${ic('fsz')}</button>`;
   const b = r.querySelector('.rdb'); b.className = 'rdb read'; b.style.setProperty('--rfs', RD.fs + 'px');
-  b.innerHTML = `<article class="rdtxt">${c.p.secs[c.s]}</article><div class="rdnav"><button data-rd="prev" ${c.s ? '' : 'disabled'}>${ic('rdleft')} Назад</button><span>${c.s + 1} / ${c.p.secs.length}</span><button data-rd="next" ${c.s < c.p.secs.length - 1 ? '' : 'disabled'}>Дальше ${ic('rdright')}</button></div>`;
+  b.innerHTML = `<button data-rd="linkverse" class="booklink">+ Связать со стихом</button><article class="rdtxt">${c.p.secs[c.s]}</article><div class="rdnav"><button data-rd="prev" ${c.s ? '' : 'disabled'}>${ic('rdleft')} Назад</button><span>${c.s + 1} / ${c.p.secs.length}</span><button data-rd="next" ${c.s < c.p.secs.length - 1 ? '' : 'disabled'}>Дальше ${ic('rdright')}</button></div>`;
+  const scan=b.querySelector('[data-scan]');if(scan)displayScan(scan,c.id);
   rdApply(); b.scrollTop = restore && c.meta.last?.s === c.s ? (c.meta.last.y || 0) : 0;
   b.onscroll = () => {clearTimeout(b._t); b._t = setTimeout(() => {c.meta.last = {s: c.s, y: b.scrollTop, f: b.scrollTop / Math.max(1, b.scrollHeight - b.clientHeight)}; rdSave()}, 400)};
 }
@@ -1024,9 +1186,11 @@ document.addEventListener('click', async e => {
   const a = t.dataset.rd, c = RD.cur;
   switch (a) {
     case 'close': rdClose(); break;
+    case 'linkverse': linkBook();break;
+    case 'result': await openSection(t.dataset.id,+t.dataset.i);break;
     case 'lib': rdHideSel(); rdLibrary(); document.removeEventListener('selectionchange', rdSelChange); break;
     case 'open': rdOpen(t.dataset.id); break;
-    case 'del': e.stopPropagation(); if (confirm('Удалить книгу и все её заметки?')) {const id = t.dataset.id; RD.books = RD.books.filter(b => b.id !== id); rdSave(); await idb.del('kv', 'book:' + id); await idb.del('kv', 'bookp:' + id); try {localStorage.removeItem('slovo.bkann:' + id)} catch {} rdLibrary()} break;
+    case 'del': e.stopPropagation(); if (confirm('Удалить книгу и все её заметки?')) {const id = t.dataset.id; RD.books = RD.books.filter(b => b.id !== id); rdSave();LS.set('verseBooks',localBooks().filter(x=>x.id!==id));await idb.del('kv','cover:'+id);await idb.del('kv', 'book:' + id); await idb.del('kv', 'bookp:' + id); try {localStorage.removeItem('slovo.bkann:' + id)} catch {} rdLibrary()} break;
     case 'prev': rdGo(c.s - 1); break; case 'next': rdGo(c.s + 1); break;
     case 'toc': rdToc(); break; case 'find': rdFind(); break; case 'notes': rdNotesList(); break;
     case 'sec': {const i = +t.dataset.i, p = t.dataset.p; $('#rd .rdpop').classList.add('hid'); rdGo(i); if (p != null) setTimeout(() => $(`#rd [data-p="${p}"]`)?.scrollIntoView({block: 'center'}), 50); break}
@@ -1082,7 +1246,10 @@ function defWins() {
   const bs = bibles(); const rst = bs.find(b => b.id === 'RST')?.id || bs[0]?.id || '';
   return [{id: uid(), t: 'bible', m: rst}];
 }
-const saveWin = () => LS.set(studying?'studyWin':'win', S.win);
+const saveWin = () => LS.set(studying?'studyWin':'win', (S.win||[]).map(({jump,_wb,...w})=>w));
+let scrollSave;
+addEventListener('pagehide',()=>{if(S.win?.length)saveWin()});
+
 const portrait = () => innerHeight > innerWidth;
 const lay = () => portrait() ? S.set.layP : S.set.layL;
 const BGROUP = [[10, 50, 'Пятикнижие', '#b5651d'], [60, 190, 'Исторические', '#c08a2e'], [220, 260, 'Поэтические', '#5c8a3a'], [270, 280, 'Неканонические', '#8a8a8a'], [290, 340, 'Большие пророки', '#2f7d7a'], [350, 460, 'Малые пророки', '#3a6f9a'], [462, 468, 'Неканонические', '#8a8a8a'], [470, 500, 'Евангелия', '#b03a3a'], [510, 510, 'Деяния', '#c0567d'], [520, 650, 'Послания Павла', '#6a4fb0'], [660, 720, 'Соборные послания', '#3f55c0'], [730, 730, 'Откровение', '#7a2e7a'], [790, 790, 'Неканонические', '#8a8a8a'], [165, 180, 'Неканонические', '#8a8a8a'], [315, 320, 'Неканонические', '#8a8a8a']];
@@ -1162,7 +1329,7 @@ async function renderBible(w, body, stamp) {
   const {b, c} = winPos(w); const m = S.mods.get(w.m); if (!m) {body.innerHTML = ''; return}
   const key = `${w.m}|${b}|${c}|${w.il ? 1 : 0}|${S.set.showCmk}${S.set.poetry}${S.set.showPen}${S.set.strong}${S.set.morph}${S.set.vnl}${S.set.jred}${S.set.showCh}${S.set.showVn}${S.set.showSh}${S.set.showXr}${S.set.ital}${S.set.tapWord}${S.set.bcol}|${[...S.notes.values()].filter(n => n.b === b && n.c === c).map(n => n.t).join()}`;
   const sameCh = body.dataset.ch === `${w.m}|${b}|${c}`;
-  if (body.dataset.key === key) {markSel(body); return}
+  if (body.dataset.key === key) {markSel(body);placeVerse(w,body,false);return}
   if (!m.present.includes(b)) {body.dataset.key = key; body.dataset.ch = ''; body.innerHTML = `<p class="muted pad">В модуле «${esc(m.name)}» нет книги «${esc(bkName(b))}».</p>`; return}
   const [rows, sh, n] = await Promise.all([chapter(w.m, b, c), subheads(b, c, w.m).catch(() => ({})), chapters(w.m, b)]);
   let words = null;
@@ -1176,9 +1343,23 @@ async function renderBible(w, body, stamp) {
     + `</div><div class="chnav"><button data-act="prev">${ic('left')} Назад</button><span class="muted">${c} / ${n}</span><button data-act="next">Дальше ${ic('right')}</button></div>`;
   if(stamp!==body._render)return; const st = body.scrollTop; body.innerHTML = html; body.dataset.key = key;
   if(!sameCh)body._anchor=null;
-  if (sameCh) body.scrollTop = st; else if (S.scrollTo) body.querySelector(`[data-v="${S.scrollTo}"]`)?.scrollIntoView({block: 'center'}); else body.scrollTop = 0;
+  body.scrollTop=sameCh?st:0;
   body.dataset.ch = `${w.m}|${b}|${c}`;
+  placeVerse(w,body,!sameCh);
   markSel(body);
+}
+function placeVerse(w,body,fresh){
+ const {b,c}=winPos(w), j=w.jump;
+ delete w.jump;
+ const a=w.anchor;
+ if(j&&j.b===b&&j.c===c){
+   const el=body.querySelector('[data-v="'+Number(j.v)+'"]');
+   if(el)el.scrollIntoView({block:'center'});
+   else {body.scrollTop=0;if(j.v)toast('В этом переводе нет стиха '+j.v)}
+ }else if(fresh&&a&&a.b===b&&a.c===c){
+   const el=body.querySelector('[data-v="'+Number(a.v)+'"]');
+   if(el)body.scrollTop+=el.getBoundingClientRect().top-body.getBoundingClientRect().top-a.delta;
+ }else if(fresh&&S.sel?.b===b&&S.sel.c===c&&(linked||w===S.win[0]))body.querySelector('[data-v="'+Number(S.sel.v)+'"]')?.scrollIntoView({block:'center'});
 }
 function markSel(root = document) {
   root.querySelectorAll('.v.sel').forEach(e => e.classList.remove('sel'));
@@ -1211,12 +1392,17 @@ async function renderDic(body) {
     ${o ? o.w.filter(x => x.strong === S.dic).map(x => `<p class="morph"><b>${esc(x.word)}</b> — ${esc(morph(x.morph, he))} <span class="muted">${esc(x.morph)}</span></p>`).join('') : ''}
     <button class="btn sec" data-conc="${esc(S.dic)}">${ic('search')} Все места употребления</button></div>`;
 }
+function bindNote(ta,b,c,v){
+ if(!ta)return;
+ const save=()=>{setNote(b,c,v,{text:ta.value});document.querySelectorAll('.win .v[data-v="'+v+'"]').forEach(e=>e.classList.toggle('hasnote',!!ta.value))};
+ ta.oninput=save;
+}
 function renderNt(body) {
   const s = S.sel; const n = s ? S.notes.get(nkey(s.b, s.c, s.v)) || {} : null;
   const list = [...S.notes.values()].filter(x => x.text).sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 30);
   body.innerHTML = `<div class="pad">${s ? `<textarea class="note" data-note placeholder="Заметка к ${esc(refStr(s.b, s.c, s.v))}…">${esc(n.text || '')}</textarea>` : '<p class="muted">Нажмите на стих, чтобы написать к нему заметку.</p>'}
     <h4 class="sub">Последние заметки</h4>${list.map(x => `<div class="res" data-go="${x.b}:${x.c}:${x.v}"><b>${esc(refStr(x.b, x.c, x.v))}</b><div>${esc(x.text).slice(0, 200)}</div></div>`).join('') || '<p class="muted">Пока нет.</p>'}</div>`;
-  const ta = body.querySelector('[data-note]'); if (ta) {let t; const flush=()=>{clearTimeout(t);t=null;setNote(s.b, s.c, s.v, {text: ta.value}); document.querySelectorAll(`.win .v[data-v="${s.v}"]`).forEach(e => e.classList.toggle('hasnote', !!ta.value))};ta.oninput=()=>{clearTimeout(t);t=setTimeout(flush,400)};ta.onblur=()=>{if(t)flush()}}
+  if(s)bindNote(body.querySelector('[data-note]'),s.b,s.c,s.v);
 }
 
 /* нижняя панель действий выделенного стиха */
@@ -1224,6 +1410,7 @@ let verseActions='';
 function renderBar() {
   paintStudy();
   const bar = $('#bar'); const s = S.sel;
+  LS.set('lastSelection',s);
   if (!s) {bar.classList.remove('open'); return}
   const n = S.notes.get(nkey(s.b, s.c, s.v)) || {};
   verseActions = `<div class="bar-in"><b class="bref">${esc(refStr(s.b, s.c, s.v))}</b>
@@ -1254,7 +1441,7 @@ async function balloon(kind) {
   else if (kind === 'ai') {h = aiHtml()}
   if (S.bk !== kind || !box.isConnected) return;
   box.innerHTML = h;
-const ta = box.querySelector('[data-note2]'); if (ta) {let t; ta.focus(); ta.addEventListener('input', () => {clearTimeout(t); t = setTimeout(() => {setNote(b, c, v, {text: ta.value}); document.querySelectorAll(`.win .v[data-v="${v}"]`).forEach(e => e.classList.toggle('hasnote', !!ta.value))}, 400)})}
+const ta=box.querySelector('[data-note2]');if(ta){bindNote(ta,b,c,v);ta.focus()}
   if (kind === 'cm' && S.set.autoTr && S.set.gkey) box.querySelectorAll('[data-trc]').forEach(x => x.click());
 }
 function aiHtml() {
@@ -1397,11 +1584,47 @@ function pAi(B) {
   $('#gkey').addEventListener('change', e => {S.set.gkey = e.target.value.trim(); S.set.gFrom = ''; saveSet(); toast('Ключ сохранён')});
 }
 function pData(B) {
-  B.innerHTML = `<div class="lst"><p class="muted">Заметки, закладки, подкраска, окна и настройки одним файлом. Модули не входят: их можно добавить заново из файлов.</p>
+  B.innerHTML = `<div class="lst"><p class="muted">Заметки, закладки, подкраска, окна и настройки одним файлом. Включены рабочие пространства и привязки. Файлы книг, их внутренние пометки и модули сохраняются отдельно. При импорте приоритет у более новых заметок.</p>
     <p><button class="btn" data-act="exp">${ic('data')} Экспорт данных</button> <label class="btn sec">Импорт данных<input type="file" id="impData" accept=".json" hidden></label></p><div id="expOut"></div></div>`;
-  $('#impData').addEventListener('change', async e => {try {const j = JSON.parse(await e.target.files[0].text()); if (j.notes) for (const [k, v] of j.notes) {const l = S.notes.get(k); if (!l || (v.t || 0) > (l.t || 0)) {S.notes.set(k, v); push(k)}} if (j.set) Object.assign(S.set, j.set, {gkey: S.set.gkey || j.set.gkey}); if (j.win) S.win = j.win; LS.set('notes', [...S.notes]); saveSet(); saveWin(); toast('Данные импортированы'); render()} catch (err) {toast('Файл не подошёл: ' + err.message)}});
+  B.insertAdjacentHTML('beforeend','<div class="lst"><h3>Локальная копия заметок</h3><p>Сохраняется на этом устройстве раз в день при изменении заметок. Хранятся три последние даты. Для переноса на другое устройство используйте экспорт.</p><div id="snapList"></div></div>');
+  idb.get('kv','noteSnaps').then(items=>{
+   const list=B.querySelector('#snapList');if(!list)return;
+   list.textContent=items?.length?'':'Копий пока нет';
+   for(const snap of items||[]){
+    const button=document.createElement('button');button.className='btn sec';button.textContent='Выгрузить · '+new Date(snap.t).toLocaleDateString('ru')+' · '+snap.notes.length;
+    button.onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'slovo',notes:snap.notes})],{type:'application/json'}));a.download='Slovo-'+snap.day+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)};
+    list.append(button)
+   }
+  }).catch(()=>{});
+  $('#impData').addEventListener('change',async e=>{
+   try{
+    const j=JSON.parse(await e.target.files[0].text());
+    const validPos=p=>p&&Number.isInteger(p.b)&&Number.isInteger(p.c)&&p.b>0&&p.c>0;
+    const validWins=win=>Array.isArray(win)&&win.every(w=>w&&/^[a-z0-9_-]+$/i.test(w.id)&&['bible','nt','dic','cm'].includes(w.t)&&(!w.pos||validPos(w.pos)));
+    if(j.app!=='slovo'||!Array.isArray(j.notes)||!j.notes.every(([k,v])=>validPos(v)&&Number.isInteger(v.v)&&nkey(v.b,v.c,v.v)===k&&typeof v.text==='string'))throw Error('Неверный формат заметок');
+    for(const w of [j.win,j.readWin,j.studyWin])if(w&&!validWins(w))throw Error('Некорректные окна');
+    if(j.layouts&&!j.layouts.every(a=>validPos(a.pos)&&validWins(a.win)&&a.win.length&&typeof a.name==='string'&&Object.hasOwn(studyTabs,a.studyTab)))throw Error('Некорректное пространство');
+    const next=new Map(S.notes),changed=[];
+    for(const [k,n] of j.notes)if(!next.has(k)||(n.t||0)>(next.get(k).t||0)){next.set(k,n);changed.push(k)}
+    snapshotNotes();
+    if(!LS.set('notes',[...next]))return;
+    S.notes=next;for(const k of changed)push(k);
+    if(j.set)for(const k of Object.keys(S.set))if(!['gkey','gFrom','syncDir','el'].includes(k)&&typeof j.set[k]===typeof S.set[k]&&typeof j.set[k]!=='object')S.set[k]=j.set[k];
+    if(j.layouts)LS.set('layouts',j.layouts);
+    if(Array.isArray(j.verseBooks))LS.set('verseBooks',j.verseBooks.filter(x=>x&&typeof x.k==='string'&&Number.isInteger(x.s)&&typeof x.id==='string'));
+    if(j.readWin)LS.set('win',j.readWin);
+    if(j.studyWin)LS.set('studyWin',j.studyWin);
+    if(validPos(j.pos)){S.pos=j.pos;LS.set('pos',S.pos);S.sel=null}
+    if(j.win?.length){
+      studying=j.mode==='study';LS.set('mode',studying?'study':'read');S.win=j.win;
+      linked=j.linked!==false;LS.set('linked',linked);activePane=j.activePane||'';LS.set(paneKey(),activePane);
+      LS.set('split-x',+j.x||50);LS.set('split-y',+j.y||50);
+    }
+    saveSet();saveWin();render();toast('Обновлено заметок: '+changed.length);
+   }catch(err){toast('Файл не подошёл: '+err.message)}
+  });
 }
-function pAbout(B) {B.innerHTML = `<div class="lst"><h3 class="ct">Слово ${VER}</h3><p>Читалка для изучения Библии: окна переводов, оригинал со Стронгом и подстрочником, комментарии, словари, ссылки, заметки, ИИ.</p><p><b>Новое в 1.1.</b> Импорт текстов BibleWorks (TXT, «Gen 1:1 текст») и Westminster 4.16 в «Модули». Поиск как в BibleWorks: <code>.вера дела</code>, <code>/вера дела</code>, <code>’в начале</code>, маски <code>*</code> и <code>?</code>, ссылки <code>Быт 1:1–3</code>, морфология <code>G26@N-*</code>. Подсказка по синтаксису — в окне поиска.</p><p class="muted">Открывает модули MyBible (.SQLite3, .zip), e-Sword (.bblx, .cmtx, .dctx), Zefania XML, OSIS, BibleQuote (.zip), USFM.</p><p class="muted">Встроенные данные: Синодальный перевод и KJV — общественное достояние; греческий и еврейский текст, лексиконы — STEPBible.org (CC BY 4.0); перекрёстные ссылки — OpenBible.info (CC BY).</p></div>`}
+function pAbout(B) {B.innerHTML = `<div class="lst"><h3 class="ct">Слово ${VER}</h3><p>Читалка для изучения Библии: окна переводов, оригинал со Стронгом и подстрочником, комментарии, словари, ссылки, заметки, ИИ.</p><p><b>Возможности</b> Импорт текстов BibleWorks (TXT, «Gen 1:1 текст») и Westminster 4.16 в «Модули». Поиск как в BibleWorks: <code>.вера дела</code>, <code>/вера дела</code>, <code>’в начале</code>, маски <code>*</code> и <code>?</code>, ссылки <code>Быт 1:1–3</code>, морфология <code>G26@N-*</code>. Подсказка по синтаксису — в окне поиска.</p><p class="muted">Разметка синтаксиса и варианты текста загружаются в формате JSON. Открывает модули MyBible (.SQLite3, .zip), e-Sword (.bblx, .cmtx, .dctx), Zefania XML, OSIS, BibleQuote (.zip), USFM.</p><p class="muted">Встроенные данные: Синодальный перевод и KJV — общественное достояние; греческий и еврейский текст, лексиконы — STEPBible.org (CC BY 4.0); перекрёстные ссылки — OpenBible.info (CC BY).</p></div>`}
 function pNotes(B) {
   const list = [...S.notes.values()].filter(n => n.text || n.bm || n.color); const f = S.nf || 'all';
   const sh = list.filter(n => f === 'all' || (f === 'bm' && n.bm) || (f === 'nt' && n.text) || (f === 'hl' && n.color)).sort((a, b) => S.nsort === 'bible' ? a.b - b.b || a.c - b.c || a.v - b.v : (b.t || 0) - (a.t || 0));
@@ -1421,16 +1644,16 @@ function hlHtml(html, words) {
   if (!words || !words.length) return html; const re = new RegExp('(' + words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/е/g, '[её]')).join('|') + ')', 'gi');
   return html.replace(/(<[^>]*>)|([^<]+)/g, (m, t, tx) => t ? t : tx.replace(re, '<mark>$1</mark>'));
 }
-function showRes(r) {
+function showRes(r,page=0) {
   const box = $('#sRes'); if (!box) return; const lim = 300, total = r.total ?? r.rows.length; const m = S.mods.get(S.srch.id);
-  const rows = r.rows.slice(0, lim); const by = new Map(); for (const x of rows) (by.get(x.b) || by.set(x.b, []).get(x.b)).push(x);
-  box.innerHTML = [...by].map(([b, xs]) => `<div class="rb"><b>${esc(bkName(b, m))}</b><span>${xs.length}</span></div>` + xs.map(x => `<div class="rs" data-sres="${x.b}:${x.c}:${x.v}"><b>${esc(refStr(x.b, x.c, x.v))}</b><div class="${r.strong && !isNT(x.b) ? 'he' : ''}">${r.strong ? esc(x.word) : x.hits ? bwHighlight(x) : hlHtml(verseHtml(x.text ?? x.p), r.words)}</div></div>`).join('')).join('') + (total > lim ? `<p class="muted pad">Показаны первые ${lim} из ${total}</p>` : '') + (!rows.length ? '<p class="muted pad">Ничего не найдено.</p>' : '');
+  const rows = r.rows.slice(page*lim, (page+1)*lim); const by = new Map(); for (const x of rows) (by.get(x.b) || by.set(x.b, []).get(x.b)).push(x);
+  box.innerHTML = [...by].map(([b, xs]) => `<div class="rb"><b>${esc(bkName(b, m))}</b><span>${xs.length}</span></div>` + xs.map(x => `<div class="rs" data-sres="${x.b}:${x.c}:${x.v}"><b>${esc(refStr(x.b, x.c, x.v))}</b><div class="${r.strong && !isNT(x.b) ? 'he' : ''}">${r.strong ? esc(x.word) : x.hits ? bwHighlight(x) : hlHtml(verseHtml(x.text ?? x.p), r.words)}</div></div>`).join('')).join('') + (total > lim ? `<div class="pager pad"><button class="btn sec" data-result-page="${page-1}" ${page?"":"disabled"}>‹</button><span>${page*lim+1}–${page*lim+rows.length} из ${total}</span><button class="btn sec" data-result-page="${page+1}" ${(page+1)*lim<total?"":"disabled"}>›</button></div>` : '') + (!rows.length ? '<p class="muted pad">Ничего не найдено.</p>' : '');
 }
 const fmtMB = n => n ? (n / 1048576).toFixed(n > 10485760 ? 0 : 1) + ' МБ' : '';
 function pMods(B) {
   const ord = ['bible', 'commentary', 'dictionary', 'xref', 'sub']; const inst = [...S.mods.values()].sort((a, b) => ord.indexOf(a.type) - ord.indexOf(b.type));
   const cat = CATALOG.filter(c => !S.mods.has(c.id));
-  B.innerHTML = `<div class="lst"><label class="drop" id="drop"><input type="file" id="fileIn" multiple hidden accept=".sqlite3,.SQLite3,.sqlite,.db,.zip,.gz,.bblx,.cmtx,.dctx,.bbli,.xml,.osis,.usfm,.sfm,.txt,.bwt,.wts"><b>${ic('plus', 'width=18 height=18 style="vertical-align:-4px"')} Добавить модули из файлов</b><br><span class="muted">MyBible (.SQLite3, .zip), e-Sword (.bblx, .cmtx, .dctx), Zefania XML, OSIS, BibleQuote (.zip), USFM, BibleWorks TXT (UTF-8, Gen 1:1 текст), Westminster 4.16 (morph416.zip, .wts, wlc416_ps.txt) для локального использования по лицензии</span><div id="impSt"></div></label>
+  B.innerHTML = `<div class="lst"><label class="drop" id="drop"><input type="file" id="fileIn" multiple hidden accept=".sqlite3,.SQLite3,.sqlite,.db,.zip,.gz,.bblx,.cmtx,.dctx,.bbli,.xml,.osis,.usfm,.sfm,.txt,.bwt,.wts,.json"><b>${ic('plus', 'width=18 height=18 style="vertical-align:-4px"')} Добавить модули из файлов</b><br><span class="muted">MyBible (.SQLite3, .zip), e-Sword (.bblx, .cmtx, .dctx), Zefania XML, OSIS, BibleQuote (.zip), USFM, BibleWorks TXT (UTF-8, Gen 1:1 текст), Westminster 4.16 (morph416.zip, .wts, wlc416_ps.txt) для локального использования по лицензии</span><div id="impSt"></div></label>
     <h4 class="sub">Установлено</h4>${inst.map(m => `<div class="mod"><span class="ab">${esc(abbr(m).slice(0, 5))}</span><span class="nm"><b>${esc(m.name)}</b><span>${TYPE_RU[m.type] || '?'} · ${fmtMB(m.size)}${m.lang ? ' · ' + esc(m.lang) : ''}${m.strong ? ' · Стронг' : ''}</span></span>${m.type === 'commentary' ? `<button class="sw ${S.set.cmOff.includes(m.id) ? '' : 'on'}" data-cmt="${esc(m.id)}" title="Показывать"><i></i></button>` : ''}<button class="hb" data-rm="${esc(m.id)}" title="Удалить">${ic('trash')}</button></div>`).join('') || '<p class="muted">Пока ничего.</p>'}
     ${cat.length ? `<h4 class="sub">Каталог</h4>${cat.map(c => `<div class="mod"><span class="ab">${esc(c.id.replace(/\.(dic|xr)$/, '').slice(0, 4))}</span><span class="nm"><b>${esc(c.name)}</b><span>${TYPE_RU[c.type]} · ${c.mb} МБ</span>${DL[c.id] != null ? `<div class="bar" data-bar="${c.id}"><i style="width:${DL[c.id] * 100}%"></i></div>` : ''}</span><button class="btn sec" data-dl="${c.id}" ${DL[c.id] != null ? 'disabled' : ''}>${ic('dl')} Загрузить</button></div>`).join('')}` : ''}
     <p class="muted" style="margin-top:20px">Модули MyBible можно скачать на <a href="https://mybible.zone/ru/modules/" target="_blank" rel="noopener">mybible.zone</a> или взять из папки MyBible на телефоне.</p></div>`;
@@ -1438,11 +1661,15 @@ function pMods(B) {
   dr.addEventListener('dragover', e => {e.preventDefault(); dr.classList.add('on')}); dr.addEventListener('dragleave', () => dr.classList.remove('on'));
   dr.addEventListener('drop', e => {e.preventDefault(); dr.classList.remove('on'); doImport([...e.dataTransfer.files])});
 }
+let importErrors=[];
 async function doImport(files) {
+  importErrors=[];
   const st = $('#impSt'); let ok = [], bad = [];
-  for (const f of files) {if (st) st.innerHTML = `<p><span class="spin"></span> ${esc(f.name)}…</p>`; try {ok.push(...await importFile(f.name, await f.arrayBuffer()))} catch (e) {bad.push(f.name + ': ' + e.message)}}
+  for (const f of files) {if (st) st.innerHTML = `<p><span class="spin"></span> ${esc(f.name)}…</p>`; try {if(/\.json$/i.test(f.name))ok.push(await addStudyModule(f));else ok.push(...await importFile(f.name, await f.arrayBuffer()))} catch (e) {bad.push(f.name + ': ' + e.message)}}
 
-  render(); toast(ok.length ? `Добавлено модулей: ${ok.length}` + (bad.length ? `, ошибок: ${bad.length}` : '') : bad[0] || 'Ничего не добавлено', 4000);
+  bad.push(...importErrors);render();
+  if(bad.length)openSheet('Отчёт об импорте','<p>Добавлено: '+ok.length+' · Пропущено: '+bad.length+'</p>'+bad.map(m=>'<p>'+esc(m)+'</p>').join(''));
+  toast(ok.length ? `Добавлено модулей: ${ok.length}` + (bad.length ? `, ошибок: ${bad.length}` : '') : bad[0] || 'Ничего не добавлено', 4000);
 }
 
 /* выбор книги → главы → стиха */
@@ -1451,7 +1678,16 @@ function bookPicker(stage = 'b', pb, pc) {
   if (stage === 'b') {
     const pres = new Set(m.present); const sec = (t, arr) => arr.length ? `<div class="bk-sec">${t}</div><div class="bk-g">${arr.map(b => `<button class="bk ${NP.b === b ? 'on' : ''}" style="--c:${S.set.bcol ? bcolor(b) : 'var(--acc)'}" data-pb="${b}" title="${esc(bkName(b, m))}">${esc(bkShort(b, m))}</button>`).join('')}</div>` : '';
     const all = m.present; const ot = all.filter(b => !isNT(b) && PROTO.includes(b)), ap = all.filter(b => !PROTO.includes(b) && BK.has(b)), nt = all.filter(b => isNT(b)), ex = all.filter(b => !BK.has(b));
-    openSheet('Книга', sec('Ветхий Завет', ot) + sec('Новый Завет', nt.sort((a, b) => BOOKS.findIndex(x => x[0] === a) - BOOKS.findIndex(x => x[0] === b))) + sec('Неканонические', ap) + sec('Другие', ex), true);
+    const picker=openSheet('Книга', '<form id="jumpForm"><input required autocomplete="off" placeholder="Ин 3:16 или 3:16" aria-label="Ссылка на стих"><button class="btn">Перейти</button></form>'+sec('Ветхий Завет', ot) + sec('Новый Завет', nt.sort((a, b) => BOOKS.findIndex(x => x[0] === a) - BOOKS.findIndex(x => x[0] === b))) + sec('Неканонические', ap) + sec('Другие', ex), true);
+    picker.querySelector('form').onsubmit=async e=>{
+      e.preventDefault();
+      const ref=bwReference(e.target.querySelector('input').value,NP);
+      if(!ref||!ref.v||!ref.c||!pres.has(ref.b))return toast('Проверьте ссылку и выбранный перевод');
+      const found=await verseText(nw.m,ref.b,ref.c,ref.v).catch(()=>[]);
+      if(!picker.isConnected)return;
+      if(!found.length)return toast('Стих не найден в выбранном переводе');
+      S.navWin=nw.id;go(ref.b,ref.c,ref.v);
+    };
   } else if (stage === 'c') {
     chapters(nw.m, pb).then(n => {if (n === 1) return bookPicker('v', pb, 1); openSheet(bkName(pb, m), `<div class="ch-g">${Array.from({length: n}, (_, i) => `<button class="${NP.b === pb && NP.c === i + 1 ? 'on' : ''}" data-pc="${pb}:${i + 1}">${i + 1}</button>`).join('')}</div>`, true)});
   } else {
@@ -1473,11 +1709,13 @@ async function go(b, c, v) {
   const nw = navW(), main = bibleWins()[0]; const m = S.mods.get(nw?.m);
   if (m && !m.present.includes(b)) {const alt = bibles().find(x => x.present.includes(b)); if (alt && nw) nw.m = alt.id}
   if (nw && nw !== main && !linked) nw.pos = {b, c};
-  else {
+  else if(!linked){for(const other of bibleWins())if(other!==main&&!other.pos)other.pos={...S.pos}}
+  if (!(nw && nw !== main && !linked)) {
     if (S.pos.b !== b || S.pos.c !== c) {(S.hist ||= []).push({...S.pos}); S.fwd = []; if (S.hist.length > 60) S.hist.shift()}
     S.pos = {b, c}; for (const w of bibleWins()) if (w.pos && (linked || w === nw)) delete w.pos;
   }
-  S.navWin = null; S.sel = v ? {b, c, v} : null; S.scrollTo = v || null; S.panel = null; persist(); closeSheet(); $('.pop')?.remove(); render();
+  if(nw)nw.jump={b,c,v:v||0};
+  S.origin=nw?.m;S.navWin = null; S.sel = v ? {b, c, v} : null; S.scrollTo = v || null; S.panel = null; persist(); closeSheet(); $('.pop')?.remove(); render();
 }
 async function step(d, wid) {
   S.navWin = wid || null; const w = navW(); const m = S.mods.get(w?.m); if (!m) return; let {b, c} = winPos(w); const n = await chapters(w.m, b);
@@ -1486,6 +1724,7 @@ async function step(d, wid) {
 }
 function selVerseAt(el, toggle) {
   const wEl = el.closest('.win'), w = S.win.find(x => x.id === wEl?.dataset.w); if (!w) return; const P = winPos(w), v = +el.dataset.v;
+  S.origin=w.m;
   const same = S.sel && S.sel.v === v && S.sel.b === P.b && S.sel.c === P.c;
   S.sel = same && toggle ? null : {b: P.b, c: P.c, v}; markSel(); renderBar(); refreshSide();
 }
@@ -1527,7 +1766,8 @@ async function aiAsk(text) {
   LS.set('ai', S.ai); upd();
 }
 async function exportData() {
-  const j = JSON.stringify({app: 'slovo', v: VER, at: new Date().toISOString(), notes: [...S.notes], set: {...S.set, gkey: ''}, win: S.win, pos: S.pos}, null, 1);
+  saveWin();
+  const j = JSON.stringify({mode:studying?'study':'read',layouts:layouts(),linked,activePane,verseBooks:localBooks(),readWin:LS.get('win',[]),studyWin:LS.get('studyWin',[]),x:LS.get('split-x',50),y:LS.get('split-y',50),app: 'slovo', v: VER, at: new Date().toISOString(), notes: [...S.notes], set: {...S.set, gkey: ''}, win: S.win, pos: S.pos}, null, 1);
   const url = URL.createObjectURL(new Blob([j], {type: 'application/json'}));
   $('#expOut').innerHTML = `<p><a class="btn" href="${url}" download="slovo-dannye.json">${ic('dl')} Скачать файл</a> <button class="btn sec" data-copyexp>Скопировать текст</button></p><p class="muted">${S.notes.size} записей.</p>`; S._exp = j;
 }
@@ -1538,7 +1778,24 @@ document.addEventListener('click', async e => {
   else if (S.gm && t && t.closest('#gm') && !t.dataset.act?.startsWith('gm')) setTimeout(() => {S.gm = false; renderTb()}, 0);
   if (!e.target.closest('.pop') && !(t && t.matches('a[data-href]'))) $('.pop')?.remove();
   if (!t) return; const d = t.dataset;
+  if(d.reload){LS.set('seedPending',true);location.reload();return}
+  if(d.bookRef){openSection(d.bookRef,+d.sec,+d.y);return}
+  if(d.unlink&&S.sel){LS.set('verseBooks',localBooks().filter(r=>!(r.id===d.unlink&&r.s===+d.sec&&r.k===verseKey(S.sel))));paintStudy();return}
+  if(d.flip){
+    const i=S.win.findIndex(w=>w.id===activePane);
+    if(i>0&&S.win[i].t==='bible'){
+     const a=S.win[0],b=S.win[i],oldPos={...S.pos};
+     if(!linked){S.pos={...winPos(b)};delete b.pos;a.pos=oldPos;S.sel=null}
+     S.win[0]=b;S.win[i]=a;persist();showPane(a.id);
+    }
+    return
+  }
+  if(d.focus){closeSheet();focusPane(d.focus);return}
+  if(d.layouts){layoutSheet();return}
+  if(d.space!=null){restoreSpace(+d.space);return}
+  if(d.forget!=null){const list=layouts();list.splice(+d.forget,1);LS.set('layouts',list);layoutSheet();return}
   if(d.mode){
+    focusPane();
     const study=d.mode==='study';
     if(studying===study){if(!study){S.sel=null;markSel()}showPane(study?'study':'')}
     else changeMode(study);
@@ -1555,14 +1812,17 @@ document.addEventListener('click', async e => {
   if(d.linkpanes){linked=!linked;if(linked){for(const w of bibleWins())delete w.pos;saveWin()}LS.set('linked',linked);closeSheet();render();toast(linked?'Прокрутка связана':'Прокрутка раздельная');return}
   if(d.actions){openSheet(refStr(S.sel.b,S.sel.c,S.sel.v),'<div id="actions">'+verseActions+'</div>');return}
   if(t.closest('#actions')&&(d.act||d.hl!=null))closeSheet();
-  if(d.study){studyTab=d.study; LS.set('studyTab',studyTab);paintStudy();return}
-  if(d.wordIndex!=null){selectedWord=+d.wordIndex;formOnly=false;paintStudy();return}
-  if(d.formFilter){formOnly=!formOnly;paintStudy();return}
+  if(d.studyMenu){openSheet('Разделы экзегезы','<div class="studyGrid">'+Object.entries(studyTabs).map(([k,n])=>`<button class="btn sec" data-study="${k}">${esc(n)}</button>`).join('')+'</div>');return}
+  if(d.hitPage!=null){hitPage=+d.hitPage;paintStudy();return}
+  if(d.lemmaToggle){byLemma=!byLemma;hitPage=0;paintStudy();return}
+  if(d.study){closeSheet();hitPage=0;studyTab=d.study; LS.set('studyTab',studyTab);paintStudy();return}
+  if(d.wordIndex!=null){hitPage=0;selectedWord=+d.wordIndex;formOnly=false;paintStudy();return}
+  if(d.formFilter){hitPage=0;formOnly=!formOnly;paintStudy();return}
   if(d.sample){S.srch={q:d.sample,id:S.main,scope:'all',res:null};S.panel='search';renderPanel();return}
   if (t.matches('a[data-href]')) {e.preventDefault(); if (/^https?:/.test(d.href)) {open(d.href, '_blank', 'noopener'); return} linkClick(d.href, t); return}
   if (t.classList.contains('S')) {e.stopPropagation(); strongTap(d.s); return}
   if (d.rec) {recAct(d.rec); return}
-  if (d.xr) {e.stopPropagation(); S.sel = {b: S.pos.b, c: S.pos.c, v: +d.xr}; markSel(); renderBar(); refreshSide(); balloon('xr'); return}
+  if (d.xr) {e.stopPropagation();const origin=S.win.find(w=>w.id===t.closest('.win')?.dataset.w); S.sel = {...winPos(origin),v:+d.xr}; markSel(); renderBar(); refreshSide(); balloon('xr'); return}
   if (d.stg) {S.set[d.stg] = !S.set[d.stg]; saveSet(); t.classList.toggle('on', S.set[d.stg]); t.setAttribute('aria-checked', S.set[d.stg]); renderWs(); return}
   if (d.fav) {const f = S.set.fav ||= []; S.set.fav = f.includes(d.fav) ? f.filter(i => i !== d.fav) : [...f, d.fav]; saveSet(); t.classList.toggle('on'); return}
   if (d.strong) {strongTap(d.strong); return}
@@ -1600,6 +1860,7 @@ document.addEventListener('click', async e => {
   if (d.scope) {$('.pop')?.remove(); S.srch.scope = d.scope; $('#sForm').requestSubmit(); return}
   if (d.stap) {S.set.srTap = d.stap; saveSet(); t.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === t)); return}
   if (d.smod) {$('.pop')?.remove(); S.srch.id = d.smod; $('#sForm').requestSubmit(); return}
+  if(d.resultPage!=null&&S.srch?.res){showRes(S.srch.res,+d.resultPage);$('#sRes').scrollTop=0;return}
   if (d.sres) {const [b, c, v] = d.sres.split(':').map(Number); if ((S.set.srTap || 'go') === 'copy') {const row = S.srch.res.rows.find(r => r.b === b && r.c === c && r.v === v); try {await navigator.clipboard.writeText(`${plain(row?.text ?? row?.p ?? row?.word ?? '')} (${refStr(b, c, v)})`); toast('Скопировано')} catch {toast('Не удалось скопировать')}} else go(b, c, v); return}
   if (d.aiq) {aiAsk(d.aiq); return}
   if (d.copyexp != null) {try {await navigator.clipboard.writeText(S._exp); toast('Скопировано')} catch {toast('Не удалось скопировать')} return}
@@ -1629,7 +1890,7 @@ document.addEventListener('click', async e => {
     case 'smods': showPop(t, `<div class="pm mp">${bibles().map(m => `<button class="${m.id === S.srch.id ? 'on' : ''}" data-smod="${esc(m.id)}"><b>${esc(abbr(m))}</b><span>${esc(m.name)}</span></button>`).join('')}</div>`, 'dk'); break;
     case 'unsel': S.sel = null; markSel(); renderBar(); refreshSide(); break;
     case 'bm': {const {b, c, v} = S.sel; const n = S.notes.get(nkey(b, c, v)) || {}; setNote(b, c, v, {bm: !n.bm}); document.querySelectorAll(`.win .v[data-v="${v}"]`).forEach(x => x.classList.toggle('bm', !n.bm)); renderBar(); break}
-    case 'copyv': {const {b, c, v} = S.sel; const t2 = (await verseText(S.main, b, c, v))[0]?.text; try {await navigator.clipboard.writeText(`${plain(t2)} (${refStr(b, c, v)})`); toast('Стих скопирован')} catch {toast('Не удалось скопировать')} break}
+    case 'copyv': {const {b, c, v} = S.sel; const t2 = (await verseText(S.mods.has(S.origin)?S.origin:S.main, b, c, v))[0]?.text; try {await navigator.clipboard.writeText(`${plain(t2)} (${refStr(b, c, v)})`); toast('Стих скопирован')} catch {toast('Не удалось скопировать')} break}
     case 'wreset': S.win = defWins(); saveWin(); render(); break;
     case 'exp': exportData(); break;
     case 'in': signIn(); break; case 'out': signOut(); break;
@@ -1659,22 +1920,24 @@ document.addEventListener('input', e => {
 });
 
 document.addEventListener('keydown', e => {
-  if (e.target.matches('input,textarea')) return;
+  if (e.target.matches('input,textarea,select')) return;
+  if(e.key==='Escape'&&document.body.dataset.focus){focusPane();return}
   if (e.key === 'Escape') {if ($('#sheet')) closeSheet(); else if (S.panel) {S.panel = null; renderPanel()} else if (S.sel) {S.sel = null; markSel(); renderBar(); refreshSide()}}
   if (!S.panel && !$('#sheet')) {if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1)}
 });
-{let x0 = null, y0 = 0; const ws = $('#ws'); ws.addEventListener('touchstart', e => {if (e.target.closest('.wb') && !e.target.closest('.il')) {x0 = e.touches[0].clientX; y0 = e.touches[0].clientY}}, {passive: true}); ws.addEventListener('touchend', e => {if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; if (Math.abs(dx) > 90 && Math.abs(dy) < 50) step(dx < 0 ? 1 : -1); x0 = null})}
+{let x0 = null, y0 = 0, swipeId; const ws = $('#ws'); ws.addEventListener('touchstart', e => {if (e.target.closest('.wb') && !e.target.closest('.il')) {swipeId=e.target.closest('.win')?.dataset.w;x0 = e.touches[0].clientX; y0 = e.touches[0].clientY}}, {passive: true}); ws.addEventListener('touchend', e => {if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; if (Math.abs(dx) > 90 && Math.abs(dy) < 50) step(dx < 0 ? 1 : -1,swipeId); x0 = null})}
 let rT; addEventListener('resize', () => {clearTimeout(rT); rT = setTimeout(renderWs, 200)});
 const searchRunOrig = searchRun;
 
 
 // Два рабочих режима. Библиотека, позиция и заметки общие.
 let studying = LS.get('mode','read') === 'study', studyTab = LS.get('studyTab','words');
+let hitPage=0,byLemma=false;
 let studySeq = 0, selectedWord = 0, lastVerse = '', studyWords = [], formOnly = false;
-const studyTabs = {words:'Оригинал', versions:'Переводы', lex:'Словари', hits:'Употребления', refs:'Ссылки', cm:'Комментарии', notes:'Заметки', find:'Поиск'};
+const studyTabs = {words:'Оригинал', versions:'Переводы', lex:'Словари', hits:'Употребления', refs:'Ссылки', cm:'Комментарии', notes:'Заметки',find:'Поиск',syntax:'Синтаксис',variants:'Варианты текста',mt:'МТ и LXX',books:'Книги'};
 if (!Object.prototype.hasOwnProperty.call(studyTabs,studyTab)) studyTab='words';
-const resumeVerse=LS.get('studyVerse',null);
-if(studying && resumeVerse?.b===S.pos.b && resumeVerse.c===S.pos.c && Number.isInteger(resumeVerse.v)){
+const resumeVerse=LS.get('lastSelection',studying?LS.get('studyVerse',null):null);
+if(resumeVerse?.b===S.pos.b && resumeVerse.c===S.pos.c && Number.isInteger(resumeVerse.v)){
   S.sel=resumeVerse; S.scrollTo=S.sel.v;
 }
 const studyStyle = document.createElement('style');
@@ -1707,16 +1970,19 @@ function modeRow(){
 }
 function changeMode(next){
   if(next===studying)return;
+  const lastAnchor=S.win[0]?.anchor;
   saveWin();
   studying=next; activePane=LS.get(paneKey(),next?'study':''); LS.set('mode',next?'study':'read');
   S.win=LS.get(next?'studyWin':'win',null);
   if(!S.win?.length) S.win=[{id:uid(),t:'bible',m:S.main}];
-  S.navWin=null; S.gm=false; closeSheet();
+  S.navWin=null; S.gm=false; closeSheet();if(next) activePane='study';
   if(!S.sel && studying){
     const body=$('#ws .wb');
     const first=body&&Array.from(body.querySelectorAll('.txt .v')).find(el=>el.getBoundingClientRect().bottom>body.getBoundingClientRect().top);
     if(first) S.sel={...S.pos,v:+first.dataset.v};
   }
+  if(S.sel&&S.sel.b===S.pos.b&&S.sel.c===S.pos.c)S.win[0].jump={...S.sel};
+  else if(lastAnchor)S.win[0].anchor=lastAnchor;
   S.scrollTo=S.sel?.v||null;
   render();
 }
@@ -1729,17 +1995,16 @@ function paintStudy(){
   const box=$('#studyBody'), nav=$('#studyBox nav'), s=S.sel;
   if(nav.dataset.tab!==studyTab){
     nav.dataset.tab=studyTab;
-    nav.innerHTML=Object.entries(studyTabs).map(([id,name])=>`<button class="st" data-study="${id}" aria-pressed="${id===studyTab}">${name}</button>`).join('');
-    const active=nav.querySelector('[aria-pressed=true]');
-    nav.scrollLeft=active.offsetLeft-nav.clientWidth/2+active.offsetWidth/2;
+    const pinned=['words','lex','hits'];
+    nav.innerHTML=pinned.map((id,i)=>`<button class="st" data-study="${id}" aria-pressed="${id===studyTab}">${['Слова','Словари','Формы'][i]}</button>`).join('')+`<button class="st" data-study-menu="1" aria-pressed="${!pinned.includes(studyTab)}">Ещё ▾</button>`;
   }
   $('#studyBox .tools').innerHTML=s?`<b>${esc(refStr(s.b,s.c,s.v))}</b><button class="st" data-act="bm">${S.notes.get(nkey(s.b,s.c,s.v))?.bm?'★':'☆'} Закладка</button><button class="st" data-act="copyv">Копия</button><button class="st" data-balloon="ai">ИИ</button>`:'Выберите стих в тексте Библии';
   box.scrollTop=0;
   if(!s){box.innerHTML='Нажмите на стих для разбора. '+studyAction('find','Поиск по Библии');if(studyTab!=='find')return}
   const key=s?[s.b,s.c,s.v].join(':'):'';
-  if(key!==lastVerse){selectedWord=0;formOnly=false;lastVerse=key}
+  if(key!==lastVerse){hitPage=0;selectedWord=0;formOnly=false;lastVerse=key}
   box.innerHTML='<span class="spin"></span>';
-  studyContent(s,studyTab,seq).then(html=>{if(seq===studySeq)box.innerHTML=html}).catch(()=>{if(seq===studySeq)box.innerHTML='Не удалось прочитать модуль. '+getModules});
+  studyContent(s,studyTab,seq).then(html=>{if(seq===studySeq)box.innerHTML=(['words','lex','hits'].includes(studyTab)?'':'<h3 class="subhead">'+esc(studyTabs[studyTab])+'</h3>')+html}).catch(()=>{if(seq===studySeq)box.innerHTML='Не удалось прочитать модуль. '+getModules});
 }
 async function studyContent(s,tab,seq){
   if(tab==='find')return `<b>Поиск по Библии</b><p>Выберите пример, затем измените запрос и нажмите «Искать».</p>${['.вера любовь','/милость благодать',"'в начале",'Ин 1:1','G3056'].map((q,i)=>`<p>${['Все слова','Любое слово','Точная фраза','Ссылка','Номер Стронга'][i]}<br><button class="st action" data-sample="${esc(q)}">${esc(q)}</button></p>`).join('')}`;
@@ -1749,6 +2014,7 @@ async function studyContent(s,tab,seq){
     const list=await comments(b,c,v);
     return list.map(x=>`<article><b>${esc(x.mod.name)} · ${esc(x.label)}</b><div>${safeHtml(x.r.text)}</div></article>`).join('')||'Нет комментариев к этому стиху. '+getModules;
   }
+  if(['syntax','variants','mt','books'].includes(tab))return extraStudy(tab,b,c,v);
   if(tab==='versions'){
     const rows=await Promise.all(bibles().filter(m=>m.present?.includes(b)).map(async m=>{
       const row=(await verseText(m.id,b,c,v).catch(()=>[]))[0];
@@ -1774,18 +2040,25 @@ async function studyContent(s,tab,seq){
     const tiles=studyWords.map((w,i)=>`<button class="st tile" data-word-index="${i}" aria-pressed="${w===x}"><b dir="auto">${esc(w.word)}</b><small dir="auto">${esc(w.gloss)}</small><small>${esc(w.strong)}</small></button>`).join('');
     return `${label}<article><div>${esc([x.lemma,x.translit,x.gloss].filter(Boolean).join(' · '))}</div><div>${esc(x.morph?morph(x.morph,he):'Нет морфологической разметки')}</div><small>${esc(x.morph)}</small></article>${studyAction('lex','Словари')}${studyAction('hits','Употребления')}<div class="tiles" dir="${he?'rtl':'ltr'}">${tiles}</div>`;
   }
-  if(!x.strong)return label+'<p>Нет номера Стронга.</p>'+studyAction('words','К словам');
+  if(!x.strong&&!(tab==='hits'&&x.lemma))return label+'<p>Нет номера Стронга.</p>'+studyAction('words','К словам');
   if(tab==='lex'){
     const entries=await lexicon(x.strong);
     return label+'<br>'+studyAction('hits','Употребления')+(entries.map(e=>`<article><b>${esc(e.m.name)}</b><div>${safeHtml(e.r.definition)}</div></article>`).join('')||'Статья не найдена. '+getModules);
   }
   const d=await db(original.m.id);
   const exact=formOnly&&x.morph;
-  const where=' FROM words WHERE strong=?'+(exact?' AND morph=?':'');
-  const params=exact?[x.strong,x.morph]:[x.strong];
-  const count=q(d,'SELECT count(*) n'+where,params)[0].n;
-  const rows=q(d,'SELECT book_number b,chapter c,verse v,word,morph'+where+' ORDER BY book_number,chapter,verse,pos LIMIT 200',params);
-  return label+'<br>'+(x.morph?`<button class="st action" data-form-filter="1">${exact?'Все формы':'Только '+esc(x.morph)}</button>`:'')+`<p>Вхождений — ${count}${count>200?' · показаны первые 200':''}${exact?' · '+esc(x.morph):''}</p>`+rows.map(r=>`<article data-go="${+r.b}:${+r.c}:${+r.v}"><b>${esc(refStr(r.b,r.c,r.v))}</b> · <bdi>${esc(r.word)}</bdi> · ${esc(r.morph)}</article>`).join('');
+  const lemma=(byLemma||!x.strong)&&x.lemma;
+  const where=' FROM words WHERE '+(lemma?'lemma':'strong')+'=?'+(exact?' AND morph=?':'');
+  const params=[lemma||x.strong];if(exact)params.push(x.morph);
+  const count=q(d,'SELECT count(*) n'+where,params)[0].n, size=40;
+  hitPage=Math.max(0,Math.min(hitPage,Math.ceil(count/size)-1));
+  const offset=size*hitPage;
+  const rows=q(d,'SELECT book_number b,chapter c,verse v,word,morph'+where+' ORDER BY book_number,chapter,verse,pos LIMIT ? OFFSET ?',[...params,size,offset]);
+  const pages=`<div class="pager"><button class="st action" data-hit-page="${hitPage-1}" ${offset?'':'disabled'}>‹ Назад</button><span>${count?offset+1:0}–${offset+rows.length} из ${count}</span><button class="st action" data-hit-page="${hitPage+1}" ${offset+size<count?'':'disabled'}>Далее ›</button></div>`;
+  return label+`<p>Поиск по ${lemma?'лемме '+esc(lemma):'номеру Стронга'}</p>`+
+    (x.strong&&x.lemma?`<button class="st action" data-lemma-toggle="1">${lemma?'По Стронгу':'По лемме'}</button>`:'')+
+    (x.morph?`<button class="st action" data-form-filter="1">${exact?'Все формы':'Только '+esc(x.morph)}</button>`:'')+pages+
+    rows.map(r=>`<article data-go="${+r.b}:${+r.c}:${+r.v}"><b>${esc(refStr(r.b,r.c,r.v))}</b> · <bdi>${esc(r.word)}</bdi> · ${esc(r.morph)}</article>`).join('')+(rows.length>8?pages:'');
 }
 $('#ws').addEventListener('click',e=>{
   if(e.target.closest('button,a,.xm,.cmk'))return;
@@ -1794,7 +2067,7 @@ $('#ws').addEventListener('click',e=>{
   if(!studying){
     if(e.target.closest('[data-strong],.S'))return;
     selVerseAt(el,!activePane);
-    if(activePane&&S.sel&&S.win.find(w=>w.id===activePane)?.t==='bible'){
+    if(linked&&activePane&&S.sel&&S.win.find(w=>w.id===activePane)?.t==='bible'){
       const target=$('#ws .secondary:not([hidden]) [data-v="'+S.sel.v+'"]');
       if(target&&!target.contains(el))target.scrollIntoView({block:'nearest'})
     }
@@ -1808,7 +2081,8 @@ $('#ws').addEventListener('click',e=>{
     const key=lastVerse, token=studySeq;
     origWords(S.sel.b,S.sel.c,S.sel.v).then(o=>{
       if(token!==studySeq||lastVerse!==key)return;
-      const idx=o?.w.findIndex(w=>w.strong===id)??-1;
+      const index=Array.from(el.querySelectorAll('[data-strong]')).indexOf(code);
+      const idx=o?.w[index]?.strong===id?index:(o?.w.findIndex(w=>w.strong===id)??-1);
       if(idx<0){strongPopup(id);return}
       selectedWord=idx;studyTab='words';paintStudy();
     }).catch(()=>toast('Не удалось открыть оригинал'));
@@ -1849,8 +2123,38 @@ function arrange(value){
  line.ondblclick=()=>arrange(50);
  line.onkeydown=e=>{if(!e.key.startsWith('Arrow'))return;e.preventDefault();e.stopPropagation();arrange(+line.getAttribute('aria-valuenow')+(/Right|Down/.test(e.key)?5:-5))};
 }
+function focusPane(side=''){
+ document.body.dataset.focus=side;
+ $('#exitFocus')?.remove();
+ if(!side)return;
+ const el=document.createElement('button');el.id='exitFocus';el.textContent='↙ Вернуться';el.onclick=()=>focusPane();document.body.append(el);
+}
+const layouts=()=>LS.get('layouts',[]);
+function layoutSheet(){
+ const dlg=openSheet('Рабочие пространства',`<div class="pick">
+ <form id="saveLayout"><input maxlength="40" required placeholder="Например, Подготовка проповеди"><button class="btn">Сохранить</button></form>
+ ${layouts().map((a,i)=>`<div class="opened"><button class="choice" data-space="${i}"><span>${esc(a.name)}<small>${esc(refStr(a.pos.b,a.pos.c,a.sel?.v||1))}</small></span></button><button data-forget="${i}" aria-label="Удалить">${ic('x')}</button></div>`).join('')}</div>`);
+ dlg.querySelector('form').onsubmit=e=>{
+  e.preventDefault();const name=e.target.querySelector('input').value.trim();if(!name)return;
+  saveWin();const items=layouts();
+  items.unshift({name,pos:S.pos,sel:S.sel,studying,studyTab,linked,activePane,win:LS.get(studying?'studyWin':'win',[]),x:LS.get('split-x',50),y:LS.get('split-y',50)});
+  if(LS.set('layouts',items))layoutSheet();
+ };
+}
+function restoreSpace(i){
+ const a=layouts()[i];if(!a)return;
+ if(a.win.some(w=>w.t==='bible'&&!S.mods.has(w.m)))return toast('Сначала установите переводы этого пространства');
+ saveWin();studying=a.studying;LS.set('mode',studying?'study':'read');studyTab=a.studyTab;LS.set('studyTab',studyTab);
+ linked=a.linked;LS.set('linked',linked);LS.set('split-x',a.x);LS.set('split-y',a.y);
+ S.pos=a.pos;S.sel=a.sel;S.win=a.win;S.navWin=null;persist();showPane(a.activePane);
+}
 function showPane(id){
+ focusPane();
+ const selected=$('#ws .primary .sel');
+ const keep=selected&&selected.getBoundingClientRect().bottom>selected.closest('.wb').getBoundingClientRect().top&&selected.getBoundingClientRect().top<selected.closest('.wb').getBoundingClientRect().bottom;
+
  activePane=id;LS.set(paneKey(),id);S.panel=null;closeSheet();$('.pop')?.remove();saveWin();render();
+ if(keep&&selected.isConnected)selected.scrollIntoView({block:'nearest'});
 }
 function createPane(type,m){
  let match=S.win.find(w=>w.t===type&&(type!=='bible'||w.m===m));
@@ -1880,13 +2184,17 @@ function paneSheet(){
  openSheet('Окна',`<div class="pick">
  ${open?`<div class="sector">Открытые вкладки</div>${open}${row('x','Закрыть все дополнительные окна','data-solo="1"')}`:''}
  ${bibleWins().filter(w=>S.mods.get(w.m)?.words).map(w=>row('book',paneTitle(w)+' · '+((w.il??S.set.tapWord)?'Обычный текст':'Подстрочник'),`data-il="${w.id}"`)).join('')}
- <div class="sector">Сравнить с переводом</div>${versions||row('mods','Загрузить перевод','data-panel="mods"')}
  <div class="sector">Рядом с текстом</div>${tools}
+ <div class="sector">Сравнить с переводом</div>${versions||row('mods','Загрузить перевод','data-panel="mods"')}
+ ${sideList().some(w=>w.id===activePane&&w.t==='bible')?row('cols','Поменять переводы местами','data-flip="1"'):''}
+ ${row('cols','Рабочие пространства','data-layouts="1"')}
+ ${row('book','Чтение на весь экран','data-focus="main"')}
+ ${activePane?row('cols','Второе окно на весь экран','data-focus="side"'):''}
  ${sideList().some(w=>w.t==='bible')?row('link',linked?'Прокрутка связана':'Прокрутка раздельная','data-linkpanes="1"'):''}
  </div>`);
 }
 function moreSheet(){
- const list=[['notes','Закладки и заметки','bm'],['reader','Читалка','lib'],['mods','Модули','mods'],['rec','Диктофон','mic'],['show','Отображение текста','check'],['styles','Шрифт и тема','style'],['sync',S.user?.displayName||S.user?.email||'Войти через Google','user'],['ai','ИИ · Gemini','spark'],['data','Импорт и экспорт','data'],['settings','Настройки','gear'],['about','О программе','info']];
+ const list=[['notes','Закладки и заметки','bm'],['reader','Библиотека','lib'],['mods','Модули','mods'],['rec','Диктофон','mic'],['show','Отображение текста','check'],['styles','Шрифт и тема','style'],['sync',S.user?.displayName||S.user?.email||'Войти через Google','user'],['ai','ИИ · Gemini','spark'],['data','Импорт и экспорт','data'],['settings','Настройки','gear'],['about','О программе','info']];
  openSheet('Ещё',`<div class="pick">${list.map(([k,l,i])=>`<button class="choice" ${k==='reader'?'data-act="reader"':`data-panel="${k}"`}>${ic(i)}<span>${esc(l)}</span>${ic('right')}</button>`).join('')}</div>`)
 }
 function renderTb(){
@@ -1898,13 +2206,32 @@ function renderTb(){
  <button data-panel="search" aria-label="Поиск">${ic('search')}</button>`;
  $('#modeRow').innerHTML=panelIcon('book','Чтение','data-mode="read"',!studying)+panelIcon('dict','Экзегеза','data-mode="study"',studying)+panelIcon('cols','Окна','data-windows="1"',!!activePane&&activePane!=='study')+panelIcon('more',R.on?'Запись':'Ещё','data-morelist="1"');
 }
+let tabDrag;
+const railTarget=e=>document.elementFromPoint(e.clientX,e.clientY)?.closest('#rail [data-pane]');
+$('#rail').addEventListener('pointerdown',e=>{
+ const t=e.target.closest('[data-pane]');if(!t||t.dataset.pane==='study'||e.button!==0)return;
+ tabDrag={t,id:e.pointerId,x:e.clientX,y:e.clientY};
+});
+$('#rail').addEventListener('pointermove',e=>{
+ if(!tabDrag||tabDrag.id!==e.pointerId)return;
+ if(Math.hypot(e.clientX-tabDrag.x,e.clientY-tabDrag.y)>9){
+  tabDrag.t.setPointerCapture(e.pointerId);tabDrag.t.classList.add('dragging');
+ }
+});
+$('#rail').addEventListener('pointercancel',()=>{tabDrag?.t.classList.remove('dragging');tabDrag=null});
+$('#rail').addEventListener('pointerup',e=>{
+ const start=tabDrag;tabDrag=null;if(!start?.t.classList.contains('dragging'))return;
+ start.t.classList.remove('dragging');
+ const from=S.win.findIndex(w=>w.id===start.t.dataset.pane),to=S.win.findIndex(w=>w.id===railTarget(e)?.dataset.pane);
+ if(from>0&&to>0&&to!==from){S.win.splice(to,0,...S.win.splice(from,1));saveWin();renderRail()}
+});
 function renderRail(){
  const rail=$('#rail'),current=S.win.find(w=>w.id===activePane);
  let tabs=studying?`<button class="tab" data-pane="study" aria-pressed="${activePane==='study'}">Разбор</button>`:'';
  tabs+=sideList().map(w=>`<button class="tab" data-pane="${w.id}" aria-pressed="${activePane===w.id}">${esc(paneTitle(w))}${!linked&&w.t==='bible'?' · '+esc(bkShort(winPos(w).b,S.mods.get(w.m)))+' '+winPos(w).c+' ▾':''}</button>`).join('');
  rail.innerHTML=`<div class="tablist">${tabs}</div>
  ${current?.t==='bible'?`<button class="linker" aria-pressed="${linked}" data-linkpanes="1" aria-label="Связать прокрутку">${ic('link')}</button>`:''}
- <button data-windows="1" aria-label="Добавить окно">${ic('plus')}</button>
+ <button data-focus="side" aria-label="Развернуть второе окно">⛶</button><button data-windows="1" aria-label="Добавить окно">${ic('plus')}</button>
  <button aria-label="Закрыть активное окно" ${current?`data-wclose="${current.id}"`:'data-mode="read"'}>${ic('x')}</button>`;
  const a=rail.querySelector('[aria-pressed=true].tab');if(a)a.parentNode.scrollLeft=a.offsetLeft-12;
 }
@@ -1912,7 +2239,7 @@ function renderWs(){
  const ws=$('#ws');arrange();
  if(!bibles().length){
   document.body.classList.remove('paired');$('#studyBox').hidden=true;
-  ws.innerHTML='<div class="empty"><h2>Библиотека пуста</h2><button class="btn" data-panel="mods">Добавить перевод</button></div>';return;
+  ws.innerHTML='<div class="empty"><h2>Библиотека пуста</h2><p>Проверьте подключение или добавьте свой файл.</p><button class="btn" data-reload="1">Повторить загрузку</button> <button class="btn" data-panel="mods">Добавить перевод</button></div>';return;
  }
  if(linked)for(const w of bibleWins())delete w.pos;
  if(!sideList().some(w=>w.id===activePane))activePane=studying?'study':'';
@@ -2012,25 +2339,31 @@ body .sheet-ov{z-index:42}
 @media(max-height:470px){:root{--roof:44px;--foot:46px}body #modeRow button{flex-direction:row}body #modeRow{padding:0}body #studyBox .tools{padding:0 5px}}
 
 `;
+studyStyle.textContent+="body #studyBox nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:4px}\nbody #studyBox nav button.st{min-width:0;font-size:clamp(11px,3.15vw,14px);padding:9px 0;overflow:hidden;text-overflow:ellipsis}\nbody #studyBox .tools{padding:3px 6px;font-size:12px}\nbody #studyBox .tools button.st{padding:6px 4px;font-size:12px}\n#studyBox{container-type:inline-size}\n@container(max-width:285px){body #studyBox nav{grid-template-columns:repeat(2,minmax(0,1fr))}body #studyBox .tools{flex-wrap:wrap}}\n.studyGrid{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:12px}\n.studyGrid button{white-space:normal;min-height:48px}\n#studyBody .subhead{font:600 18px Georgia;margin:0 0 12px}\n.pager,#saveLayout{display:flex;align-items:center;gap:5px;justify-content:space-between;font-size:13px}\n.pager button:disabled{opacity:.35}\n#saveLayout input,#libraryFilter{min-width:0;flex:1;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:16px system-ui;padding:12px;border-radius:10px}\n#storageWarn{position:fixed;bottom:8px;inset-inline:8px;background:#7c221e;color:white;padding:14px;z-index:10000}\n#storageWarn button{color:white;text-decoration:underline;padding:6px}\nbody[data-focus=main] #deck,body[data-focus=side] .primary,body[data-focus=main] .secondary,body[data-focus=side] #splitLine,body[data-focus=main] #modeRow,body[data-focus=side] #modeRow{display:none!important}\nbody[data-focus=main] #ws .primary{inset:0!important}\nbody[data-focus=side] #rail{inset:0 0 auto}\nbody[data-focus=side] #studyBox,body[data-focus=side] #ws .secondary{inset:46px 0 0!important}\nbody[data-focus=main],body[data-focus=side]{--foot:0px}\n#exitFocus{position:fixed;right:12px;bottom:18px;z-index:25;border-radius:24px;background:var(--sea);color:var(--panel);padding:10px 16px;box-shadow:0 3px 15px #0002}\n#studyBody{padding-bottom:72px}\n#rd .libsearch{display:flex;padding:12px}\n#rd .rdlib[hidden]{display:none}\n#rd #libResults{padding-inline:16px}\n#rd .libhit{display:grid;text-align:left;padding:12px 0;border-bottom:1px solid var(--line);color:var(--ink);width:100%;gap:5px}\n#rd .libhit span{font:16px/1.5 Georgia;overflow-wrap:anywhere}\n#rd .rdcov{font:26px Georgia;overflow:hidden;color:#fff}\n#rd .rdcov img{width:100%;height:100%;object-fit:cover}\n#rd .booklink{border:1px solid var(--line);color:var(--sea);padding:10px;margin:8px;border-radius:12px;font:600 14px system-ui}\n.source{display:grid;gap:5px;margin-block:14px;font-weight:bold}\n.source select{background:var(--bg);color:var(--ink);padding:10px;font:15px system-ui;border:1px solid var(--line);min-width:0;border-radius:10px}\n#toast{pointer-events:none;bottom:calc(var(--foot) + 12px)}\n#jumpForm{display:flex;gap:8px;margin:4px 8px 14px}\n#jumpForm input{min-width:0;flex:1;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;font:16px system-ui;padding:10px}\n#rail button.dragging{outline:2px solid var(--sea);outline-offset:-2px}\n#rail button.tab{user-select:none}\n#rail .tablist{padding-block:3px}\n";
 /* ---------------- запуск ---------------- */
 (async () => {
   applyStyle();
   $('#ws').innerHTML = '<div class="empty"><span class="spin"></span><p>Открываю библиотеку…</p></div>';
-  try {await sqlReady} catch {$('#ws').innerHTML = '<div class="empty"><h2>Нет связи</h2><p>Для первого запуска нужен интернет.</p></div>'; return}
-  const keys = await idb.keys('mods').catch(() => []);
+  try {await sqlReady} catch {$('#ws').innerHTML = '<div class="empty"><h2>Нет связи</h2><p>Для первого запуска нужен интернет.</p><button class="btn" data-reload="1">Повторить</button></div>'; return}
+  const keys = await idb.keys('mods').catch(()=>null);if(!keys){$('#ws').innerHTML='<div class="empty"><p>Хранилище недоступно</p><button data-reload="1" class="btn">Повторить</button></div>';return}
   const saved = new Map(LS.get('mods', []).map(m => [m.id, m]));
-  for (const id of keys) {S.mods.set(id, Object.assign({id}, saved.get(id))); try {await loadMeta(id); if (saved.get(id)?.name) S.mods.get(id).name = saved.get(id).name} catch (e) {console.warn(id, e)}}
-  if (!keys.length && !LS.get('seeded')) {
-    LS.set('seeded', 1); S.seeding = true;
+  for (const id of keys) {S.mods.set(id, Object.assign({id}, saved.get(id))); try {await loadMeta(id); if (saved.get(id)?.name) S.mods.get(id).name = saved.get(id).name} catch (e) {S.mods.delete(id);console.warn(id, e);toast("Не удалось открыть модуль "+id)}}
+  if ((!keys.length||LS.get('seedPending',false))&&!LS.get('skipSeed',false)) {
+    LS.set('seedPending',true); S.seeding = true;
     $('#ws').innerHTML = `<div class="empty"><h2>Загружаю базовые модули</h2><p>Синодальный перевод, KJV, греческий НЗ, лексиконы Стронга и перекрёстные ссылки. Один раз, около 15 МБ.</p><div class="bar" style="max-width:320px;margin:16px auto"><i id="seedBar"></i></div></div>`;
-    const auto = CATALOG.filter(c => c.auto); let i = 0;
+    const auto = CATALOG.filter(c => c.auto&&!S.mods.get(c.id)?.type); let i = 0;
     for (const c of auto) {await download(c); $('#seedBar') && ($('#seedBar').style.width = (++i / auto.length * 100) + '%')}
     S.seeding = false;
+    const missing=auto.filter(c=>!S.mods.get(c.id)?.type);
+    LS.set('seedPending',!!missing.length);LS.set('seeded',!missing.length);
+    if(missing.length&&bibles().length)toast('Не загрузилось модулей: '+missing.length+'. Повторим при запуске.',6000);
+
   }
   render();
+  if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
   if (location.hash === '#reader') openReader();
   fb().catch(() => syncState('без синхронизации'));
-  if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude/.test(location.host)) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && (location.protocol === 'https:'||location.hostname==='localhost') && !/claude/.test(location.host)) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 document.addEventListener('click', e => {const b = e.target.closest('[data-elreset]'); if (b) {delete (S.set.el || {})[b.dataset.elreset]; saveSet(); applyStyle(); const B = document.getElementById('scb'); if (B) pStyles(B)}});
 
@@ -2074,6 +2407,9 @@ function bindSync(body, w) {
       const top=body.getBoundingClientRect().top;
       const v=Array.from(body.querySelectorAll('.v[data-v]')).find(el=>el.getBoundingClientRect().bottom>top);
       body._anchor=v?{v:v.dataset.v,delta:v.getBoundingClientRect().top-top}:null;
+      if(body._anchor&&S.win.includes(w)){
+        w.anchor={...P,...body._anchor};clearTimeout(scrollSave);scrollSave=setTimeout(saveWin,180);
+      }
     }
     for (const o of bibleWins()) {
       if (!linked || !body.offsetHeight || o.id === w.id) continue; const Q = winPos(o); if (Q.b !== P.b || Q.c !== P.c) continue;

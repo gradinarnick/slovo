@@ -37,6 +37,23 @@ jobs:
       - name: Собрать сайт
         run: |
           cp index.html app.js config.js sw.js manifest.webmanifest icon.svg site/
+          npm install --prefix "$RUNNER_TEMP/slovo-vendor" --ignore-scripts --omit=optional --no-audit --no-fund sql.js@1.17.0 jszip@3.10.2 pdfjs-dist@4.10.38
+          lib="$RUNNER_TEMP/slovo-vendor/node_modules"
+          mkdir -p site/vendor
+          cp "$lib"/sql.js/dist/sql-wasm.{js,wasm} "$lib"/jszip/dist/jszip.min.js "$lib"/pdfjs-dist/build/pdf{,.worker}.min.mjs site/vendor/
+          cp "$lib/sql.js/LICENSE" site/vendor/SQL-LICENSE.txt
+          cp "$lib/jszip/LICENSE.markdown" site/vendor/JSZip-LICENSE.txt
+          cp "$lib/pdfjs-dist/LICENSE" site/vendor/PDF-LICENSE.txt
+          (cd site/vendor && sha256sum -c -) <<'CHECKSUMS'
+          566c953c6090b1218ca6217dd7359d45dde46581968586dc607d59a78af6a9c4  JSZip-LICENSE.txt
+          0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594  PDF-LICENSE.txt
+          60a3f6e4d7b29b4321359e683b36cf198d24f58e24582070f56e6fa89d5ee2be  SQL-LICENSE.txt
+          7f839b2d4688b845c105ebf5d2f9803075f91ea0fe72bdaac176c3a04dd3d2c1  jszip.min.js
+          27fc2a057a00f92a4334ad06e17dbd7259912954e9fb7f76400bcca5fd190a9c  pdf.min.mjs
+          1baa1844c89c80a5b2797c916e75ab29254be46d8e9cb53cb6364d7aad84be36  pdf.worker.min.mjs
+          d6a9cc234ef1104c49d5c3756bc5c85e312213e9d072fdcdb4523089a51d0fcd  sql-wasm.js
+          6918fd54c1192011b85af0365a819411285bb5579b9ae6a7308778a1750a2765  sql-wasm.wasm
+          CHECKSUMS
           pip install --quiet cairosvg
           python3 -c "import cairosvg;[cairosvg.svg2png(url='icon.svg',write_to=f'site/icon-{n}.png',output_width=n,output_height=n) for n in (180,192,512)]"
           touch site/.nojekyll
