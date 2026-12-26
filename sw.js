@@ -1,7 +1,7 @@
 // Кэш ограничен путём приложения. Модули и книги хранятся отдельно в IndexedDB.
 const base=new URL(self.registration.scope);
-const bucket='slovo-beta2-'+base.pathname+'-2';
-const assets=['./','index.html','app.js?v=2beta1','ss.js?v=2','config.js','vendor/sql-wasm.js','vendor/sql-wasm.wasm','vendor/jszip.min.js','vendor/pdf.min.mjs','vendor/pdf.worker.min.mjs'];
+const bucket='slovo-beta2-'+base.pathname+'-3';
+const assets=['./','index.html','app.js?v=2beta1','ss.js?v=4','config.js','vendor/sql-wasm.js','vendor/sql-wasm.wasm','vendor/jszip.min.js','vendor/pdf.min.mjs','vendor/pdf.worker.min.mjs'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(bucket);
  await cache.addAll(assets.map(url=>new Request(new URL(url,base),{cache:'reload'})));
