@@ -11,7 +11,7 @@ const LANGS = {ru: 'Русский', ro: 'Română', en: 'English'};
 const CODES = {gen:10,exod:20,exo:20,lev:30,num:40,deut:50,deu:50,josh:60,jos:60,judg:70,jdg:70,ruth:80,rut:80,'1sam':90,'1sa':90,'2sam':100,'2sa':100,'1kgs':110,'1ki':110,'2kgs':120,'2ki':120,'1chr':130,'1ch':130,'2chr':140,'2ch':140,ezra:150,ezr:150,neh:160,esth:190,est:190,job:220,ps:230,psa:230,prov:240,pro:240,eccl:250,ecc:250,song:260,sng:260,isa:290,jer:300,lam:310,ezek:330,ezk:330,dan:340,hos:350,joel:360,jol:360,amos:370,amo:370,obad:380,oba:380,jonah:390,jon:390,mic:400,nah:410,hab:420,zeph:430,zep:430,hag:440,zech:450,zec:450,mal:460,matt:470,mat:470,mark:480,mrk:480,luke:490,luk:490,john:500,jhn:500,acts:510,act:510,rom:520,'1cor':530,'1co':530,'2cor':540,'2co':540,gal:550,eph:560,phil:570,php:570,col:580,'1thess':590,'1th':590,'2thess':600,'2th':600,'1tim':610,'1ti':610,'2tim':620,'2ti':620,titus:630,tit:630,phlm:640,phm:640,heb:650,jas:660,'1pet':670,'1pe':670,'2pet':680,'2pe':680,'1john':690,'1jn':690,'2john':700,'2jn':700,'3john':710,'3jn':710,jude:720,jud:720,rev:730};
 
 const st = Object.assign({lang: 'ru', q: '', l: '', d: ''}, LS.get('ss', {}));
-let open = false, qList = null, view = null, token = 0, scrollMem = {};
+let curBible = [], open = false, qList = null, view = null, token = 0, scrollMem = {};
 const save = () => LS.set('ss', {lang: st.lang, q: st.q, l: st.l, d: st.d});
 
 async function api(path) {
@@ -58,9 +58,10 @@ function clean(html) {
       if (DROP.test(n.nodeName)) {n.remove(); continue}
       if (n.nodeName === 'A') {
         if (n.classList.contains('verse')) {
-          const p = parseVerse(n.getAttribute('verse'), n.textContent);
+          const raw = n.getAttribute('verse') || '';
+          const p = parseVerse(raw, n.textContent);
           for (const a of [...n.attributes]) n.removeAttribute(a.name);
-          if (p) {n.className = 'ssv'; n.dataset.ssgo = p.b + ':' + p.c + ':' + p.v; n.setAttribute('role', 'button'); n.tabIndex = 0}
+          if (p || raw) {n.className = 'ssv'; n.dataset.ssk = raw; if (p) n.dataset.ssgo = p.b + ':' + p.c + ':' + p.v; n.setAttribute('role', 'button'); n.tabIndex = 0}
           else walk(n);
         } else {walk(n); n.replaceWith(...n.childNodes)}
         continue;
@@ -159,6 +160,7 @@ async function show(kind, arg) {
       const [l, d] = arg.split('/');
       const [day, les] = await Promise.all([api(`${st.lang}/quarterlies/${st.q}/lessons/${l}/days/${d}/read/index.json`), api(`${st.lang}/quarterlies/${st.q}/lessons/${l}/index.json`)]);
       if (my !== token) return;
+      curBible = Array.isArray(day.bible) ? day.bible : [];
       const ids = les.days.map(x => x.id), i = ids.indexOf(d);
       const prev = i > 0 ? ids[i - 1] : null, next = i >= 0 && i < ids.length - 1 ? ids[i + 1] : null;
       paint(hdr(les.lesson.title, 'days') + `<h3 style="margin:.6em 0 0;font:700 20px/1.3 system-ui">${esc(day.title)}</h3><p class="muted">${fmt(day.date)}</p><div class="body">${clean(day.content)}</div><div class="nav"><button data-ssd="${prev || ''}" ${prev ? '' : 'disabled'}>← Назад</button><button data-ss="days">Все дни</button><button data-ssd="${next || ''}" ${next ? '' : 'disabled'}>Дальше →</button></div>`);
@@ -193,16 +195,9 @@ function setOpen(v) {
 }
 
 root.addEventListener('click', e => {
-  const t = e.target.closest('[data-ss],[data-ssq],[data-ssl],[data-ssd],[data-ssgo]');
+  const t = e.target.closest('[data-ss],[data-ssq],[data-ssl],[data-ssd],[data-ssgo],[data-ssk]');
   if (!t) return;
-  if (t.dataset.ssgo) {
-    const g = t.dataset.ssgo;
-    setOpen(false);
-    const b = document.createElement('button');
-    b.dataset.go = g; b.style.display = 'none';
-    document.body.append(b); b.click(); b.remove();
-    return;
-  }
+  if (t.dataset.ssgo != null || t.dataset.ssk != null) {popup(t); return}
   if (t.dataset.ssq != null) {st.q = t.dataset.ssq; st.l = ''; st.d = ''; save(); show('lessons', st.q); return}
   if (t.dataset.ssl != null) {st.l = t.dataset.ssl; st.d = ''; save(); show('days', st.l); return}
   if (t.dataset.ssd != null) {if (!t.dataset.ssd) return; st.d = t.dataset.ssd; save(); show('day', st.l + '/' + st.d); return}
@@ -216,6 +211,57 @@ root.addEventListener('change', e => {
   if (!e.target.matches('[data-sslang]')) return;
   st.lang = e.target.value; st.q = ''; st.l = ''; st.d = ''; save(); show('quarters');
 });
+
+// текст стиха открывается окном внутри раздела, переход в Библию только по кнопке
+const popCss = document.createElement('style');
+popCss.textContent = `
+#ssPop{position:fixed;inset:0;z-index:25;display:none;background:#0006}
+#ssPop.on{display:block}
+#ssPop .sh{position:absolute;left:0;right:0;bottom:0;max-height:78vh;display:flex;flex-direction:column;background:var(--bg,#fff);color:var(--ink,#111);border-radius:18px 18px 0 0;box-shadow:0 -6px 28px #0004;padding-bottom:env(safe-area-inset-bottom)}
+#ssPop .hd{display:flex;align-items:center;gap:8px;padding:12px 14px 8px}
+#ssPop .hd b{flex:1;font:700 16px/1.3 system-ui}
+#ssPop .tabs{display:flex;gap:6px;padding:0 14px 8px;overflow-x:auto}
+#ssPop button{font:600 14px system-ui;color:var(--ink,#111);background:var(--pale,#eef3f2);border:0;border-radius:10px;padding:9px 12px;min-height:40px;cursor:pointer}
+#ssPop button.cur{background:var(--sea,#126b62);color:#fff}
+#ssPop .tx{overflow:auto;padding:4px 16px 12px;font:18px/1.6 Georgia,'Times New Roman',serif;-webkit-overflow-scrolling:touch}
+#ssPop .tx h2{font:700 15px system-ui;margin:.2em 0 .5em;color:var(--ink2,#667)}
+#ssPop .tx sup{color:var(--sea,#126b62);font:600 12px system-ui;margin-right:2px}
+#ssPop .ft{display:flex;gap:8px;padding:8px 14px 12px;border-top:1px solid var(--line,#ddd)}
+#ssPop .ft button{flex:1}
+`;
+document.head.append(popCss);
+const pop = document.createElement('div');
+pop.id = 'ssPop';
+document.body.append(pop);
+let popState = null;
+function popup(a) {
+  const key = a.dataset.ssk || '', go = a.dataset.ssgo || '';
+  const tr = curBible.filter(x => x && x.verses && x.verses[key] != null);
+  popState = {key, go, title: a.textContent.trim(), tr, i: 0};
+  paintPop();
+  pop.classList.add('on');
+}
+function paintPop() {
+  const p = popState; if (!p) return;
+  const cur = p.tr[p.i];
+  const text = cur ? clean(cur.verses[p.key]) : '<p class="muted">Текста нет в уроке. Откройте стих в Библии.</p>';
+  pop.innerHTML = `<div class="sh" role="dialog" aria-label="${esc(p.title)}"><div class="hd"><b>${esc(p.title)}</b><button data-pclose aria-label="Закрыть">✕</button></div>`
+    + (p.tr.length > 1 ? `<div class="tabs">${p.tr.map((x, i) => `<button data-ptr="${i}" class="${i === p.i ? 'cur' : ''}">${esc(x.name)}</button>`).join('')}</div>` : '')
+    + `<div class="tx">${text}</div><div class="ft">${p.go ? '<button data-pgo>Открыть в Библии</button>' : ''}<button data-pclose>Закрыть</button></div></div>`;
+}
+pop.addEventListener('click', e => {
+  if (e.target === pop || e.target.closest('[data-pclose]')) {pop.classList.remove('on'); popState = null; return}
+  const t = e.target.closest('[data-ptr]');
+  if (t) {popState.i = +t.dataset.ptr; paintPop(); return}
+  if (e.target.closest('[data-pgo]')) {
+    const g = popState.go; pop.classList.remove('on'); popState = null;
+    setOpen(false);
+    const b = document.createElement('button');
+    b.dataset.go = g; b.style.display = 'none';
+    document.body.append(b); b.click(); b.remove();
+  }
+});
+new MutationObserver(() => {if (!open) {pop.classList.remove('on'); popState = null}}).observe(root, {attributes: true, attributeFilter: ['class']});
 
 // вкладка внизу: «Библия | Разбор | Суб. школа | Окна | Ещё»
 const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.3 5 7.8 4.4 4 4.8v13c3.8-.4 6.3.2 8 1.7 1.7-1.5 4.2-2.1 8-1.7v-13c-3.8-.4-6.3.2-8 1.7z"/><path d="M12 6.5v13"/><path d="M15 9.5h2.5M15 12.5h2.5"/></svg>';
