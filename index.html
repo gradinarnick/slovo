@@ -114,12 +114,14 @@ body:has(.swh) .sc-h{display:none}
 .v{border-radius:5px;padding:1px 1px;cursor:pointer;transition:background .12s}
 .vnl .v{display:block;margin:0 0 .25em}
 .v:hover{background:var(--bg2)}
-.v.sel{background:var(--acc2);box-shadow:0 0 0 2px var(--acc2)}
+.v.sel{background-color:transparent;background-image:linear-gradient(var(--selov),var(--selov));box-shadow:0 0 0 2px var(--acc2)}
 .vn{font:600 .58em Inter,sans-serif;color:var(--acc);vertical-align:.5em;margin:0 3px 0 1px;user-select:none}
 .v.hasnote .vn::after{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--acc);margin-left:2px;vertical-align:.3em}
 .v.bm .vn{color:var(--bg);background:var(--acc);border-radius:4px;padding:0 3px}
 .hl1{background:#fff0a0}.hl2{background:#c8f0cd}.hl3{background:#cde2ff}.hl4{background:#ffd5df}.hl5{background:#e4d5ff}
-:root[data-dark="1"] .hl1{background:#5a4f12}:root[data-dark="1"] .hl2{background:#1f4d2b}:root[data-dark="1"] .hl3{background:#1d3a66}:root[data-dark="1"] .hl4{background:#5c2433}:root[data-dark="1"] .hl5{background:#3e2a66}
+:root{--hlc1:#fff0a0;--hlc2:#c8f0cd;--hlc3:#cde2ff;--hlc4:#ffd5df;--hlc5:#e4d5ff;--selov:color-mix(in srgb,var(--acc) 24%,transparent)}
+:root[data-dark="1"]{--hlc1:#6a5d14;--hlc2:#226030;--hlc3:#234a85;--hlc4:#7c2e46;--hlc5:#563a92;--selov:color-mix(in srgb,var(--acc) 40%,transparent)}
+:root[data-dark="1"] .hl1{background:var(--hlc1)}:root[data-dark="1"] .hl2{background:var(--hlc2)}:root[data-dark="1"] .hl3{background:var(--hlc3)}:root[data-dark="1"] .hl4{background:var(--hlc4)}:root[data-dark="1"] .hl5{background:var(--hlc5)}
 .J{color:var(--jesus)}.nored .J{color:inherit}
 .S{font:500 .55em Inter,sans-serif;color:var(--acc);vertical-align:.55em;margin-left:1px;cursor:pointer}
 .M{font:500 .5em Inter,sans-serif;color:var(--ink3);vertical-align:.55em;margin-left:1px}
@@ -267,7 +269,7 @@ textarea.note:focus{outline:2px solid var(--acc);border-color:transparent}
 .srch input{flex:1;height:48px;border:1px solid var(--line);border-radius:14px;padding:0 14px;background:var(--bg2);font-size:16px}
 .srch select{height:48px;border:1px solid var(--line);border-radius:14px;padding:0 8px;background:var(--bg2);max-width:40%}
 #toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:60;box-shadow:var(--sh);max-width:90vw}
-@media(max-width:600px){#bar{left:8px;right:8px;transform:translateY(140%);max-width:none}#bar.open{transform:none}.bar-in{flex-wrap:wrap;justify-content:space-between;row-gap:4px}.dots{border:0;margin:0}.bar-in .hb{order:0}.txt{padding:4px 12px 8px}.ab{min-width:48px}.ab span{font-size:10px}.wh{height:40px}}
+@media(max-width:600px){#bar{max-width:calc(100vw - 16px)}.bar-in{flex-wrap:wrap;justify-content:space-between;row-gap:4px}.dots{border:0;margin:0}.bar-in .hb{order:0}.txt{padding:4px 12px 8px}.ab{min-width:48px}.ab span{font-size:10px}.wh{height:40px}}
 </style>
 <style id="mbcss">
 /* ===== вид как в MyBible: тёмная панель, пергамент, крупный текст ===== */
@@ -297,7 +299,8 @@ textarea.note:focus{outline:2px solid var(--acc);border-color:transparent}
 .nonum .vn{display:none}
 .vnl .v{margin:.3em 0}
 .v:hover{background:transparent}
-.v.sel{background:var(--acc2);box-shadow:0 0 0 3px var(--acc2)}
+.v.sel{background-color:transparent;background-image:linear-gradient(var(--selov),var(--selov));box-shadow:0 0 0 3px var(--acc2)}
+.v.sel.hl1{background-color:var(--hlc1)}.v.sel.hl2{background-color:var(--hlc2)}.v.sel.hl3{background-color:var(--hlc3)}.v.sel.hl4{background-color:var(--hlc4)}.v.sel.hl5{background-color:var(--hlc5)}
 .nt{color:var(--nt)}.noital .nt{font-style:normal;color:inherit}
 .cmk{color:#2e6fb5;font:700 .78em Inter,sans-serif;margin-left:3px;vertical-align:super;line-height:0;white-space:nowrap}.ln{display:block;height:0;margin-left:1em}.txt .v:has(.ln){display:block}
 .xm{color:var(--xm,var(--vn));font:400 .8em Inter,sans-serif;white-space:nowrap;cursor:pointer;padding:0 2px}
@@ -374,7 +377,7 @@ textarea.note:focus{outline:2px solid var(--acc);border-color:transparent}
 <div id="toast" class="hid"></div>
 <script src="vendor/sql-wasm.js"></script>
 <script src="vendor/jszip.min.js"></script>
-<script type="module" src="app.js?v=2beta1"></script>
-<script src="ss.js?v=4" defer></script>
+<script type="module" src="app.js?v=2beta2"></script>
+<script src="ss.js?v=5" defer></script>
 </body>
 </html>

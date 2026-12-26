@@ -37,7 +37,8 @@ jobs:
       - name: Собрать сайт
         run: |
           cp index.html app.js config.js sw.js manifest.webmanifest icon.svg site/
-          cat ss.part1.js ss.part2.js > site/ss.js
+          if [ -f app.patch ]; then patch site/app.js app.patch; fi
+          cat ss.a.js ss.b.js ss.c.js > site/ss.js
           npm install --prefix "$RUNNER_TEMP/slovo-vendor" --ignore-scripts --omit=optional --no-audit --no-fund sql.js@1.17.0 jszip@3.10.2 pdfjs-dist@4.10.38
           lib="$RUNNER_TEMP/slovo-vendor/node_modules"
           mkdir -p site/vendor

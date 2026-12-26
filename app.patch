@@ -1,0 +1,151 @@
+--- a/app.js	2026-12-26 19:27:45.171050366 +0200
++++ b/app.js	2026-12-26 19:27:45.172467433 +0200
+@@ -3,6 +3,8 @@
+ const VER = '2.0.0-beta.2';
+ const $ = s => document.querySelector(s);
+ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
++const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
++const focusSoft = el => {if (!IOS && el) el.focus()}; // на iOS автофокус открывает клавиатуру и закрывает лист
+ const toast = (t, ms = 2600) => {const e = $('#toast'); e.textContent = t; e.classList.remove('hid'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.add('hid'), ms)};
+ const ICON = {
+   chev:'<path d="m6 9 6 6 6-6"/>', x:'<path d="M6 6l12 12M18 6 6 18"/>', left:'<path d="m15 6-6 6 6 6"/>', right:'<path d="m9 6 6 6-6 6"/>',
+@@ -1162,7 +1164,7 @@
+ function rdNoteDialog(init, onSave) {
+   const pop = $('#rd .rdpop'); pop.classList.remove('hid'); RD.keep = true;
+   pop.innerHTML = `<b>Заметка</b><textarea rows="5" placeholder="Ваша мысль…">${esc(init || '')}</textarea><div class="rdrow"><button data-rd="pcancel" class="sec">Отмена</button><button data-rd="psave">Сохранить</button></div>`;
+-  const ta = pop.querySelector('textarea'); setTimeout(() => ta.focus(), 50);
++  const ta = pop.querySelector('textarea'); setTimeout(() => focusSoft(ta), 50);
+   pop.querySelector('[data-rd="psave"]').onclick = () => {const v = ta.value.trim(); pop.classList.add('hid'); RD.keep = false; onSave(v)};
+   pop.querySelector('[data-rd="pcancel"]').onclick = () => {pop.classList.add('hid'); RD.keep = false};
+ }
+@@ -1174,7 +1176,7 @@
+ function rdFind() {
+   const c = RD.cur; const pop = $('#rd .rdpop'); pop.classList.remove('hid');
+   pop.innerHTML = `<b>Поиск по книге</b><input type="search" placeholder="Слово или фраза" autofocus><div class="rdlist"></div><div class="rdrow"><button data-rd="pcancel" class="sec">Закрыть</button></div>`;
+-  const inp = pop.querySelector('input'), list = pop.querySelector('.rdlist'); setTimeout(() => inp.focus(), 50);
++  const inp = pop.querySelector('input'), list = pop.querySelector('.rdlist'); setTimeout(() => focusSoft(inp), 50);
+   pop.querySelector('[data-rd="pcancel"]').onclick = () => pop.classList.add('hid');
+   inp.oninput = () => {
+     const q = inp.value.trim().toLowerCase(); if (q.length < 2) {list.innerHTML = ''; return}
+@@ -1455,7 +1457,7 @@
+   else if (kind === 'ai') {h = aiHtml()}
+   if (S.bk !== kind || !box.isConnected) return;
+   box.innerHTML = h;
+-const ta=box.querySelector('[data-note2]');if(ta){bindNote(ta,b,c,v);ta.focus()}
++const ta=box.querySelector('[data-note2]');if(ta){bindNote(ta,b,c,v);focusSoft(ta)}
+   if (kind === 'cm' && S.set.autoTr && S.set.gkey) box.querySelectorAll('[data-trc]').forEach(x => x.click());
+ }
+ function aiHtml() {
+@@ -2075,6 +2077,42 @@
+     (x.morph?`<button class="st action" data-form-filter="1">${exact?'Все формы':'Только '+esc(x.morph)}</button>`:'')+pages+
+     rows.map(r=>`<article data-go="${+r.b}:${+r.c}:${+r.v}"><b>${esc(refStr(r.b,r.c,r.v))}</b> · <bdi>${esc(r.word)}</bdi> · ${esc(r.morph)}</article>`).join('')+(rows.length>8?pages:'');
+ }
++// панель действий: закрытие тапом по пустому месту текста и смахиванием вниз
++$('#ws').addEventListener('click',e=>{
++  if(!$('#bar.open')||!S.sel||e.target.closest('.v,[data-v],button,a,.xm,.S,.tw,.il,.cmk,.pop,input,textarea,[data-strong]'))return;
++  if(!e.target.closest('.wb')||!getSelection().isCollapsed)return;
++  S.sel=null;markSel();renderBar();refreshSide();
++});
++{
++  const bar=$('#bar');let y0=null;
++  bar.addEventListener('touchstart',e=>{y0=e.touches[0].clientY},{passive:true});
++  bar.addEventListener('touchmove',e=>{if(y0!=null&&e.touches[0].clientY-y0>40){y0=null;S.sel=null;markSel();renderBar();refreshSide()}},{passive:true});
++  bar.addEventListener('touchend',()=>{y0=null});
++}
++// автоскрытие панелей при чтении: панели уезжают translateY, окно чтения не меняет размер, поэтому текст не прыгает
++{
++  const B=document.body,last=new WeakMap();let run=0,dir=0;
++  const plain=()=>!B.classList.contains('paired')&&!B.classList.contains('studying')&&!B.dataset.focus;
++  const setHide=v=>{
++    if(v&&(!plain()||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)||document.querySelector('#bar.open,#sheet,#ssView.on,#panel:not(:empty)')))v=false;
++    if(B.classList.contains('rdhide')!==v)B.classList.toggle('rdhide',v);
++  };
++  document.addEventListener('scroll',e=>{
++    const t=e.target;
++    if(!(t instanceof Element)||!t.matches('.wb')||!t.closest('.primary'))return;
++    const y=t.scrollTop,p=last.has(t)?last.get(t):y;last.set(t,y);
++    const d=y-p;
++    if(!d||y<0||y>t.scrollHeight-t.clientHeight+1)return; // резиновая прокрутка iOS не считается
++    if(Math.sign(d)!==dir){dir=Math.sign(d);run=0}
++    run+=d;
++    if(y<24)setHide(false);
++    else if(run>36&&y>120)setHide(true);
++    else if(run<-20)setHide(false);
++  },true);
++  document.addEventListener('click',e=>{if(e.target.closest('[data-go],[data-mode],[data-windows],[data-morelist],[data-sstab],#sheet,#exitFocus'))setHide(false)},true);
++  new MutationObserver(()=>{if(!plain())setHide(false)}).observe(B,{attributes:true,attributeFilter:['class','data-focus']});
++  new MutationObserver(()=>{if($('#bar').classList.contains('open'))setHide(false)}).observe($('#bar'),{attributes:true,attributeFilter:['class']});
++}
+ $('#ws').addEventListener('click',e=>{
+   if(e.target.closest('button,a,.xm,.cmk'))return;
+   const el=e.target.closest('.txt .v');
+@@ -2285,7 +2323,7 @@
+ studyStyle.textContent+=`
+ :root{--roof:calc(54px + env(safe-area-inset-top));--foot:calc(62px + env(safe-area-inset-bottom));--sea:#12675f;--pale:#dcefe9}
+ html[data-dark="1"]{--sea:#83d9c7;--pale:#1a3936}
+-body #tb,body #modeRow{position:fixed;left:0;right:0;display:flex;align-items:center;color:var(--ink);background:var(--panel);padding-inline:max(10px,calc((100vw - 1080px)/2));gap:4px}
++body #tb,body #modeRow{position:fixed;left:0;right:0;display:flex;align-items:center;color:var(--ink);background:var(--panel);padding-inline:max(10px,calc((100vw - 1080px)/2));padding-left:max(10px,env(safe-area-inset-left),calc((100vw - 1080px)/2));padding-right:max(10px,env(safe-area-inset-right),calc((100vw - 1080px)/2));gap:4px;transition:transform .24s cubic-bezier(.2,.7,.2,1)}
+ body #tb{height:var(--roof);border-bottom:1px solid var(--line)}
+ body #tb button,body #modeRow button,#rail button,.pick button{display:flex;align-items:center;justify-content:center;gap:5px;background:none;border:0;color:inherit;min-width:40px;min-height:40px;font:600 14px system-ui;cursor:pointer;border-radius:11px}
+ body #tb button:disabled{opacity:.28}
+@@ -2297,12 +2335,20 @@
+ body #modeRow button.chosen,#rail button[aria-pressed=true]{background:var(--pale);color:var(--sea)}
+ #modeRow svg,#rail svg,.pick svg{width:21px;height:21px;flex:none}
+ body #ws,body #deck{position:fixed;inset:var(--roof) 0 var(--foot);padding:0;display:block;background:var(--bg)}
++body:not(.paired):not(.studying):not([data-focus]) #ws{inset:0}
++body:not(.paired):not(.studying):not([data-focus]) #ws .primary .wb{box-sizing:border-box;padding-top:var(--roof);padding-bottom:var(--foot);scroll-padding:var(--roof) 0 var(--foot)}
++body.rdhide:not(.paired):not(.studying):not([data-focus]) #tb{transform:translateY(-100%)}
++body.rdhide:not(.paired):not(.studying):not([data-focus]) #modeRow{transform:translateY(100%)}
++body.rdhide:not(.paired):not(.studying):not([data-focus])::before,body.rdhide:not(.paired):not(.studying):not([data-focus])::after{content:"";position:fixed;left:0;right:0;background:var(--bg);z-index:25;pointer-events:none}
++body.rdhide:not(.paired):not(.studying):not([data-focus])::before{top:0;height:env(safe-area-inset-top)}
++body.rdhide:not(.paired):not(.studying):not([data-focus])::after{bottom:0;height:env(safe-area-inset-bottom)}
++@media(prefers-reduced-motion:reduce){body #tb,body #modeRow{transition:none}}
+ body #deck{pointer-events:none;background:none;z-index:13;display:none}
+ body.paired #deck{display:block}
+ #ws .win{position:absolute;inset:0;min-width:0;min-height:0}
+ #ws .wh,#ws .win[hidden],#studyBox[hidden],body #gm{display:none!important}
+ #ws .wb{min-height:0}
+-#ws .txt{max-width:755px;margin:auto;padding:8px clamp(16px,4vw,38px) 90px}
++#ws .txt{max-width:755px;margin:auto;padding:8px max(clamp(16px,4vw,38px),env(safe-area-inset-right)) 90px max(clamp(16px,4vw,38px),env(safe-area-inset-left))}
+ #ws .txt .ct{font:600 1.28em/1.25 Georgia,serif;color:var(--ink);margin:.5em 0 .7em}
+ #ws .txt .vn{font:600 .61em system-ui;vertical-align:super;margin-right:6px;color:var(--sea)}
+ #ws .txt .pen{display:none}
+@@ -2338,10 +2384,12 @@
+ .pick .opened{display:flex}
+ .pick .opened .choice{flex:1}
+ .pick .sector{margin:12px 10px 4px;color:var(--ink3);font-size:12px;font-weight:600}
+-body #bar{bottom:calc(var(--foot) + 6px);width:max-content;max-width:96%;left:50%;right:auto;transform:translateX(-50%);display:none}
++body #bar{bottom:calc(var(--foot) + 6px);width:max-content;max-width:calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));left:50%;right:auto;transform:translateX(-50%);display:none}
++body #bar.open{transform:translateX(-50%)}
+ body:not(.studying):not(.paired) #bar.open{display:block}
+-body #bar .bar-in{display:flex;flex-wrap:nowrap;background:var(--panel);color:var(--ink);border-color:var(--line);padding:4px 8px}
+-body #bar .bar-in button{color:var(--ink);min-height:42px;padding:5px 9px;font:600 13px system-ui}
++body #bar .bar-in{display:flex;flex-wrap:nowrap;overflow-x:auto;max-width:100%;box-sizing:border-box;-webkit-overflow-scrolling:touch;scrollbar-width:none;box-shadow:0 8px 28px rgba(0,0,0,.28);background:var(--panel);color:var(--ink);border-color:var(--line);padding:4px 8px}
++body #bar .bar-in::-webkit-scrollbar{display:none}
++body #bar .bar-in button{touch-action:manipulation;color:var(--ink);min-height:42px;padding:5px 9px;font:600 13px system-ui}
+ body #bar .bar-in svg{width:19px;height:19px}
+ body #bar .bar-in .on{color:var(--sea)}
+ #actions .bar-in{background:transparent;color:var(--ink);flex-wrap:wrap;box-shadow:none;border:0;justify-content:center}
+@@ -2356,7 +2404,7 @@
+ @media(max-height:470px){:root{--roof:44px;--foot:46px}body #modeRow button{flex-direction:row}body #modeRow{padding:0}body #studyBox .tools{padding:0 5px}}
+ 
+ `;
+-studyStyle.textContent+="body #studyBox nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:4px}\nbody #studyBox nav button.st{min-width:0;font-size:clamp(11px,3.15vw,14px);padding:9px 0;overflow:hidden;text-overflow:ellipsis}\nbody #studyBox .tools{padding:3px 6px;font-size:12px}\nbody #studyBox .tools button.st{padding:6px 4px;font-size:12px}\n#studyBox{container-type:inline-size}\n@container(max-width:285px){body #studyBox nav{grid-template-columns:repeat(2,minmax(0,1fr))}body #studyBox .tools{flex-wrap:wrap}}\n.studyGrid{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:12px}\n.studyGrid button{white-space:normal;min-height:48px}\n#studyBody .subhead{font:600 18px Georgia;margin:0 0 12px}\n.pager,#saveLayout{display:flex;align-items:center;gap:5px;justify-content:space-between;font-size:13px}\n.pager button:disabled{opacity:.35}\n#saveLayout input,#libraryFilter{min-width:0;flex:1;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:16px system-ui;padding:12px;border-radius:10px}\n#storageWarn{position:fixed;bottom:8px;inset-inline:8px;background:#7c221e;color:white;padding:14px;z-index:10000}\n#storageWarn button{color:white;text-decoration:underline;padding:6px}\nbody[data-focus=main] #deck,body[data-focus=side] .primary,body[data-focus=main] .secondary,body[data-focus=side] #splitLine,body[data-focus=main] #modeRow,body[data-focus=side] #modeRow{display:none!important}\nbody[data-focus=main] #ws .primary{inset:0!important}\nbody[data-focus=side] #rail{inset:0 0 auto}\nbody[data-focus=side] #studyBox,body[data-focus=side] #ws .secondary{inset:46px 0 0!important}\nbody[data-focus=main],body[data-focus=side]{--foot:0px}\n#exitFocus{position:fixed;right:12px;bottom:18px;z-index:25;border-radius:24px;background:var(--sea);color:var(--panel);padding:10px 16px;box-shadow:0 3px 15px #0002}\n#studyBody{padding-bottom:72px}\n#rd .libsearch{display:flex;padding:12px}\n#rd .rdlib[hidden]{display:none}\n#rd #libResults{padding-inline:16px}\n#rd .libhit{display:grid;text-align:left;padding:12px 0;border-bottom:1px solid var(--line);color:var(--ink);width:100%;gap:5px}\n#rd .libhit span{font:16px/1.5 Georgia;overflow-wrap:anywhere}\n#rd .rdcov{font:26px Georgia;overflow:hidden;color:#fff}\n#rd .rdcov img{width:100%;height:100%;object-fit:cover}\n#rd .booklink{border:1px solid var(--line);color:var(--sea);padding:10px;margin:8px;border-radius:12px;font:600 14px system-ui}\n.source{display:grid;gap:5px;margin-block:14px;font-weight:bold}\n.source select{background:var(--bg);color:var(--ink);padding:10px;font:15px system-ui;border:1px solid var(--line);min-width:0;border-radius:10px}\n#toast{pointer-events:none;bottom:calc(var(--foot) + 12px)}\n#jumpForm{display:flex;gap:8px;margin:4px 8px 14px}\n#jumpForm input{min-width:0;flex:1;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;font:16px system-ui;padding:10px}\n#rail button.dragging{outline:2px solid var(--sea);outline-offset:-2px}\n#rail button.tab{user-select:none}\n#rail .tablist{padding-block:3px}\n";
++studyStyle.textContent+="body #studyBox nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:4px}\nbody #studyBox nav button.st{min-width:0;font-size:clamp(11px,3.15vw,14px);padding:9px 0;overflow:hidden;text-overflow:ellipsis}\nbody #studyBox .tools{padding:3px 6px;font-size:12px}\nbody #studyBox .tools button.st{padding:6px 4px;font-size:12px}\n#studyBox{container-type:inline-size}\n@container(max-width:285px){body #studyBox nav{grid-template-columns:repeat(2,minmax(0,1fr))}body #studyBox .tools{flex-wrap:wrap}}\n.studyGrid{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:12px}\n.studyGrid button{white-space:normal;min-height:48px}\n#studyBody .subhead{font:600 18px Georgia;margin:0 0 12px}\n.pager,#saveLayout{display:flex;align-items:center;gap:5px;justify-content:space-between;font-size:13px}\n.pager button:disabled{opacity:.35}\n#saveLayout input,#libraryFilter{min-width:0;flex:1;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:16px system-ui;padding:12px;border-radius:10px}\n#storageWarn{position:fixed;bottom:8px;inset-inline:8px;background:#7c221e;color:white;padding:14px;z-index:10000}\n#storageWarn button{color:white;text-decoration:underline;padding:6px}\nbody[data-focus=main] #deck,body[data-focus=side] .primary,body[data-focus=main] .secondary,body[data-focus=side] #splitLine,body[data-focus=main] #modeRow,body[data-focus=side] #modeRow{display:none!important}\nbody[data-focus=main] #ws .primary{inset:0!important}\nbody[data-focus=side] #rail{inset:0 0 auto}\nbody[data-focus=side] #studyBox,body[data-focus=side] #ws .secondary{inset:46px 0 0!important}\nbody[data-focus=main],body[data-focus=side]{--foot:0px}\n#exitFocus{position:fixed;right:12px;bottom:18px;z-index:25;border-radius:24px;background:var(--sea);color:var(--panel);padding:10px 16px;box-shadow:0 3px 15px #0002}\n#studyBody{padding-bottom:72px}\n#rd .libsearch{display:flex;padding:12px}\n#rd .rdlib[hidden]{display:none}\n#rd #libResults{padding-inline:16px}\n#rd .libhit{display:grid;text-align:left;padding:12px 0;border-bottom:1px solid var(--line);color:var(--ink);width:100%;gap:5px}\n#rd .libhit span{font:16px/1.5 Georgia;overflow-wrap:anywhere}\n#rd .rdcov{font:26px Georgia;overflow:hidden;color:#fff}\n#rd .rdcov img{width:100%;height:100%;object-fit:cover}\n#rd .booklink{border:1px solid var(--line);color:var(--sea);padding:10px;margin:8px;border-radius:12px;font:600 14px system-ui}\n.source{display:grid;gap:5px;margin-block:14px;font-weight:bold}\n.source select{background:var(--bg);color:var(--ink);padding:10px;font:15px system-ui;border:1px solid var(--line);min-width:0;border-radius:10px}\n#toast{pointer-events:none;bottom:calc(var(--foot) + 12px)}\nbody:not(.studying):not(.paired):has(#bar.open) #toast{bottom:calc(var(--foot) + 72px)}\n#jumpForm{display:flex;gap:8px;margin:4px 8px 14px}\n#jumpForm input{min-width:0;flex:1;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;font:16px system-ui;padding:10px}\n#rail button.dragging{outline:2px solid var(--sea);outline-offset:-2px}\n#rail button.tab{user-select:none}\n#rail .tablist{padding-block:3px}\n";
+ /* ---------------- запуск ---------------- */
+ (async () => {
+   applyStyle();
+@@ -2407,10 +2455,10 @@
+ }
+ function bindSync(body, w) {
+   if (body._sync) return; body._sync = true;
+-  body._width=body.clientWidth;
++  body._width=body.clientWidth;body._height=body.clientHeight;
+   const observer=new ResizeObserver(()=>{
+-    if(!body.clientWidth||body._width===body.clientWidth)return;
+-    body._width=body.clientWidth;
++    if(!body.clientWidth||(body._width===body.clientWidth&&body._height===body.clientHeight))return;
++    body._width=body.clientWidth;body._height=body.clientHeight;
+     const a=body._anchor;
+     if(!a||(linked&&w.id!==S.win[0]?.id))return;
+     const v=body.querySelector('.v[data-v="'+a.v+'"]');
