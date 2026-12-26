@@ -36,7 +36,7 @@ jobs:
           rm -f site/modules/*.SQLite3
       - name: Собрать сайт
         run: |
-          cp index.html app.js config.js sw.js manifest.webmanifest icon.svg site/
+          cp index.html app.js ss.js config.js sw.js manifest.webmanifest icon.svg site/
           npm install --prefix "$RUNNER_TEMP/slovo-vendor" --ignore-scripts --omit=optional --no-audit --no-fund sql.js@1.17.0 jszip@3.10.2 pdfjs-dist@4.10.38
           lib="$RUNNER_TEMP/slovo-vendor/node_modules"
           mkdir -p site/vendor
