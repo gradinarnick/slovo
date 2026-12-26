@@ -109,6 +109,8 @@ body.rdhide #ws,body.rdhide #deck{inset:0}
 body.rdhide #tb{transform:translateY(-120%)}
 body.rdhide #modeRow{transform:translateY(120%)}
 body.rdhide #bar{display:none!important}
+body #bar .bar-in{overflow-x:auto;max-width:100%;box-sizing:border-box;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+body #bar{max-width:98vw}
 body #tb,body #modeRow{transition:transform .2s ease}
 `;
 document.head.append(css);
