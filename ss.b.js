@@ -528,7 +528,7 @@ T.streak = () => {
 };
 const dayWord = n => n % 10 === 1 && n % 100 !== 11 ? 'день' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'дня' : 'дней';
 function enhanceDays() {
-  const rows = [...root.querySelectorAll('.row[data-ssd]')];
+  const rows = [...root.querySelectorAll('.weekDay[data-ssd]')];
   if (!rows.length || root.querySelector('.ssprog')) return;
   const l = st.l;
   let nRead = 0, firstUn = null;
@@ -540,7 +540,7 @@ function enhanceDays() {
   const p = document.createElement('div'); p.className = 'ssprog';
   const s = T.streak();
   p.innerHTML = `<b>Прочитано ${nRead} из ${rows.length}</b>${s ? ` · серия ${s} ${dayWord(s)} подряд` : ''}<div class="bar"><i style="width:${Math.round(nRead / rows.length * 100)}%"></i></div>`
-    + (firstUn ? `<button data-ssd="${esc(firstUn)}">Продолжить: ${esc((rows.find(r => r.dataset.ssd === firstUn).querySelector('b').firstChild || {}).textContent || '')}</button>` : '<span class="muted">Весь урок прочитан.</span>');
+    + (firstUn ? `<button data-ssd="${esc(firstUn)}">Продолжить: ${esc((rows.find(r => r.dataset.ssd === firstUn).querySelector('time').firstChild || {}).textContent || '')}</button>` : '<span class="muted">Весь урок прочитан.</span>');
   const anchor = root.querySelector('.ssin > .muted') || root.querySelector('header');
   anchor.after(p);
 }
@@ -554,7 +554,7 @@ function enhanceDay() {
   const rd = T.isRead(l, d);
   bar.innerHTML = `<button data-t="read" class="${rd ? 'on' : ''}">${rd ? '✓ Прочитано' : 'Отметить прочитанным'}</button><button data-t="q">Вопросы</button><button data-t="proj">Проекция</button><button data-t="tm">⏱ Таймер</button><button data-t="fm" aria-label="Меньше">A−</button><button data-t="fp" aria-label="Больше">A+</button><button data-t="lh" aria-label="Межстрочный интервал">↕</button>`;
   const h3 = root.querySelector('.ssin > h3');
-  (root.querySelector('.ssin > .muted') || h3).after(bar);
+  const fold=root.querySelector('.ssToolsFold'); if(fold)fold.append(bar);else h3.after(bar);
   clearTimeout(readTimer);
   readTimer = setTimeout(() => {if (open && !document.hidden && view === 'day:' + l + '/' + d) markRead(l, d, true)}, T.readMs ?? 20000);
   if (T.find) {const f = T.find; T.find = null; setTimeout(() => flashText(f), 30)}

@@ -80,6 +80,10 @@ body:has(.swh) .sc-h{display:none}
 .srow .clr{margin-left:auto;width:46px;height:34px;border:1px solid var(--line);border-radius:8px;padding:0;background:none}
 .sbtn{display:none}.sbar{display:none}
 </style>
+<style>
+.rw{cursor:pointer;-webkit-touch-callout:none}.rw:active,.phrase .picked{background:var(--sea);color:white;border-radius:4px}
+.wc{line-height:1.5;overflow-wrap:anywhere}.wc small{display:block;color:var(--sea);font-size:14px}.wc h2,.wc p{margin:6px 0}.wcRow,.wcTokens{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}.wc button{border:1px solid color-mix(in srgb,currentColor 16%,transparent);border-radius:12px;min-height:44px;padding:7px;font:600 14px system-ui;color:inherit;background:transparent;flex:1}.wc button:disabled{opacity:.35}.wcTokens button{flex:auto}.wcTokens b{font-size:20px;font-weight:500}.phrase{font:21px/1.85 Georgia,serif;margin:12px 0}.phrase .rw{padding:4px 0}.phrase .iw{display:inline}.wLex{font-size:15px;margin-top:10px}.wcRow button[data-colorpick]{min-width:32px}.wc .wcRow:first-of-type button:first-child{background:var(--sea);color:white}
+</style>
 </head>
 <body>
 <style>
@@ -377,7 +381,7 @@ textarea.note:focus{outline:2px solid var(--acc);border-color:transparent}
 <div id="toast" class="hid"></div>
 <script src="vendor/sql-wasm.js"></script>
 <script src="vendor/jszip.min.js"></script>
-<script type="module" src="app.js?v=2beta2"></script>
-<script src="ss.js?v=5" defer></script>
+<script type="module" src="app.js?v=2beta4"></script>
+<script src="ss.js?v=6" defer></script>
 </body>
 </html>

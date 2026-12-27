@@ -238,6 +238,64 @@ const inRange = (a, b, t) => {a = parseDate(a); b = parseDate(b); return !!(a &&
 const sameDay = (a, t) => {a = parseDate(a); return !!a && a.getTime() === t.getTime()};
 const variantOf = id => (String(id).match(/^\d{4}-\d\d-([a-z]+)$/) || [])[1] || '';
 const fmt = s => {const d = parseDate(s); return d ? d.toLocaleDateString(st.lang === 'ru' ? 'ru-RU' : st.lang === 'ro' ? 'ro-RO' : 'en-US', {day: 'numeric', month: 'long'}) : esc(s)};
+const isDay = d => /^\d+$/.test(d.id);
+function dayDate(d, lesson, list){
+  if(!d||!isDay(d))return '';
+  if(parseDate(d.date))return d.date;
+  const x=parseDate(lesson?.start_date), offset=list.filter(isDay).findIndex(a=>a.id===d.id);
+  if(!x||offset<0||offset>6)return '';
+  x.setDate(x.getDate()+offset);
+  return [x.getDate(),x.getMonth()+1,x.getFullYear()].join('/');
+}
+function dateLabel(s){
+ const x=parseDate(s);if(!x)return '';
+ const v=x.toLocaleDateString(({ru:'ru-RU',en:'en-US',ro:'ro-RO'})[st.lang],{weekday:'long',day:'numeric',month:'long'});
+ return esc(v.charAt(0).toUpperCase()+v.slice(1));
+}
+function weekList(j,ds,t,arg){
+ const rows=ds.filter(isDay).map(d=>{
+ const date=dayDate(d,j.lesson,ds),now=sameDay(date,t);
+ return `<button class="row weekDay" data-ssd="${esc(d.id)}" ${now?'aria-current="date"':''}><div><time>${dateLabel(date)||'Занятие'}${now?'<span class="tag">Сегодня</span>':''}</time><b>${esc(d.title)}</b>${badge(st.q,arg,d.id)}</div></button>`;
+ }).join('');
+ const more=ds.filter(d=>!isDay(d)).map(d=>`<button class="row extraDay" data-ssd="${esc(d.id)}"><div><b>${esc(d.title||(d.id==='teacher-comments'?'Для учителя':'Комментарий'))}</b>${badge(st.q,arg,d.id)}</div></button>`).join('');
+ return rows+(more?'<h4 class="ssExtra">Дополнительно</h4>'+more:'')||noData('В уроке нет дней.');
+}
+const catalogYear = date => parseDate(date)?.getFullYear()||'';
+const rangeLabel=(a,b)=>[a,b].filter(Boolean).map(d=>fmt(d)+(catalogYear(a)!==catalogYear(b)?' '+catalogYear(d):'')).join(' — ')+(catalogYear(a)===catalogYear(b)?' '+catalogYear(a):'');
+const ssLayout=document.createElement('style');
+ssLayout.textContent=`
+#ssView .ssin{padding-inline:max(16px,env(safe-area-inset-left))}
+#ssView header{display:grid;grid-template-columns:auto 1fr auto auto auto;gap:5px;position:static;margin:0;border:none}
+#ssView header h2{grid-column:1/-1;grid-row:2;display:block;overflow:visible;margin:12px 0 0;letter-spacing:-.5px;font:700 23px/1.22 system-ui}
+#ssView header button,#ssView header select{min-height:41px;background:transparent;color:var(--sea);padding:5px 8px;border-radius:12px}
+#ssView header button[data-ss=today]{grid-column:2;grid-row:1;justify-self:start;background:var(--pale)}
+#ssView header .ssnb{grid-column:3;grid-row:1;background:none}
+#ssView header [data-t=search]{grid-column:4;grid-row:1}
+#ssView header select{grid-column:5;grid-row:1;max-width:23vw;font-size:13px}
+#ssView .weekDay,#ssView .extraDay,#ssView .row[data-ssl]{padding:13px 5px;background:none;border:none;border-bottom:1px solid var(--line);border-radius:0;margin:0;justify-content:space-between}
+#ssView .weekDay time,#ssView .dayDate,#ssView .ssExtra{display:block;font:600 14px/1.45 system-ui;color:var(--sea);margin:0 0 4px}
+#ssView .weekDay b,#ssView .extraDay b{font-weight:500}
+#ssView .weekDay[aria-current]{background:var(--pale);border-radius:14px;padding-inline:12px}
+#ssView .ssExtra{margin-top:24px}
+#ssView .weekDay .ok{color:var(--sea)}
+#ssView .ssprog{padding:5px 0 7px;background:none;border:0;font-size:13px}
+#ssView .ssprog .bar{height:4px}
+#ssView .ssprog button{background:none;color:var(--sea);text-align:left;padding:4px 0;min-height:32px}
+#ssView .ssin>.muted{margin:3px 0 8px}
+#ssView .ssin>.dayDate{margin:10px 0 4px}
+#ssView .ssin:has(.dayDate) header h2{font:500 14px/1.4 system-ui;letter-spacing:0;color:var(--ink2);margin-top:5px}
+#ssView .ssin>h3.dayHeading{font:700 24px/1.25 system-ui;letter-spacing:-.4px;margin:0 0 12px}
+#ssView .ssToolsFold{margin:5px 0 10px;border-block:1px solid var(--line)}
+#ssView .ssToolsFold summary{cursor:pointer;color:var(--sea);padding:12px 2px;font:600 14px system-ui}
+#ssView .ssToolsFold .ssx{flex-wrap:wrap}
+#ssView .ssToolsFold button{max-width:100%;white-space:normal}
+#ssView .body{font-size:calc(19px * var(--sss,1));line-height:1.6}
+#ssView .ssin .nav button{min-height:44px;padding-inline:8px}
+#ssView.ssproj .ssToolsFold{display:none}
+#ssView .ssin>.weekWarning{font:14px/1.45 system-ui;padding:10px 12px;background:var(--pale);border-radius:12px}
+`;
+document.head.append(ssLayout);
+
 const fail = (e, kind, arg) => {const [h, p] = errText(e); return `<div class="err"><b>${esc(h)}</b><p class="muted">${esc(p)}</p><button class="row" data-ssretry="${esc(kind)}" data-ssarg="${esc(arg || '')}" style="width:auto">Повторить</button></div>`};
 const noData = t => `<div class="err"><b>${esc(t)}</b></div>`;
 const BACK = {lessons: 'quarters', days: 'lessons', day: 'days'};
@@ -290,18 +348,21 @@ async function show(kind, arg) {
       const j = await api(`${st.lang}/quarterlies/${st.q}/lessons/${arg}/index.json`, {swr: 1});
       if (my !== token) return;
       const ds = good(j.days, d => safeId(d.id)), t = today0();
-      paint(hdr(j.lesson?.title || 'Урок', 'lessons') + `<p class="muted">${fmt(j.lesson?.start_date)} – ${fmt(j.lesson?.end_date)}</p>` + lessonTools() + (ds.map(d => `<button class="row" data-ssd="${esc(d.id)}"><span class="n">${/^\d+$/.test(d.id) ? esc(d.id) : d.id === 'teacher-comments' ? '👩‍🏫' : '＋'}</span><div><b>${esc(d.title)}${/^\d+$/.test(d.id) && sameDay(d.date, t) ? '<span class="tag">сегодня</span>' : ''}</b><small>${fmt(d.date)}</small>${badge(st.q, arg, d.id)}</div></button>`).join('') || noData('В уроке нет дней.')));
+      const prevWeek=expiredWeek===st.q+'/'+arg;
+      paint(hdr(j.lesson?.title || 'Урок', 'lessons') + `<p class="muted">${rangeLabel(j.lesson?.start_date,j.lesson?.end_date)}</p>${prevWeek?'<p class="weekWarning">На сегодня урок пока недоступен. Открыта последняя доступная неделя.</p>':''}<details class="ssToolsFold"><summary>Конспект и экспорт</summary>${lessonTools()}</details>` + weekList(j,ds,t,arg));
     } else if (kind === 'day') {
       const [l, d] = arg.split('/');
       const base = `${st.lang}/quarterlies/${st.q}/lessons/${l}/`;
       const [day, les] = await Promise.all([api(base + `days/${d}/read/index.json`, {swr: 1}), api(base + 'index.json', {swr: 1}).catch(() => null)]);
       if (my !== token) return;
       curBible = Array.isArray(day.bible) ? day.bible.filter(x => x && x.verses && typeof x.verses === 'object') : [];
-      const ids = good(les?.days, x => safeId(x.id)).map(x => x.id), i = ids.indexOf(d);
+      const ds=good(les?.days,x=>safeId(x.id)), current=ds.find(x=>x.id===d)||{id:d};
+      const realDate=dayDate({...current,date:day.date||current.date},les?.lesson,ds);
+      const ids = ds.filter(isDay).map(x => x.id), i = ids.indexOf(d);
       const prev = i > 0 ? ids[i - 1] : null, next = i >= 0 && i < ids.length - 1 ? ids[i + 1] : null;
       const body = clean(day.content);
-      paint(hdr(les?.lesson?.title || 'Урок', 'days') + `<h3 style="margin:.6em 0 0;font:700 20px/1.3 system-ui">${esc(day.title)}</h3><p class="muted">${fmt(day.date)}</p>${dayTools()}<div class="body" lang="${esc(st.lang)}">${body.replace(/<[^>]*>|\s|&nbsp;/g, '') ? body : '<p class="muted">В этот день текста нет.</p>'}</div><div class="nav"><button data-ssd="${esc(prev || '')}" ${prev ? '' : 'disabled'}>← Назад</button><button data-ss="days">Все дни</button><button data-ssd="${esc(next || '')}" ${next ? '' : 'disabled'}>Дальше →</button></div>`);
-      decorate(l + '/' + d, {qt: les?.quarterly?.title, lt: les?.lesson?.title, dt: day.title, date: day.date});
+      paint(hdr(les?.lesson?.title || 'Урок', 'days') + `<p class="dayDate">${dateLabel(realDate)||'Дополнительные материалы'}</p><h3 class="dayHeading">${esc(day.title||current.title)}</h3><details class="ssToolsFold"><summary>Инструменты и записи</summary>${dayTools()}</details><div class="body" lang="${esc(st.lang)}">${body.replace(/<[^>]*>|\s|&nbsp;/g, '') ? body : '<p class="muted">В этот день текста нет.</p>'}</div><div class="nav"><button data-ssd="${esc(prev || '')}" ${prev ? '' : 'disabled'}>← Назад</button><button data-ss="days">Все дни</button><button data-ssd="${esc(next || '')}" ${next ? '' : 'disabled'}>Дальше →</button></div>`);
+      decorate(l + '/' + d, {qt: les?.quarterly?.title, lt: les?.lesson?.title, dt: day.title, date: realDate});
     } else if (kind === 'notes') {
       paint(notesView()); showUse();
     }
@@ -313,16 +374,26 @@ async function show(kind, arg) {
 
 // «Сегодня»: текущий квартал (того же вида, что выбран, напр. молодёжный) -> урок недели -> сегодняшний день.
 // Суббота открывает урок недели (список дней), воскресенье…пятница сразу нужный день.
+let expiredWeek="";
 async function resolveToday() {
+  expiredWeek="";
   const t = today0(), list = await quarters();
   const q = pickQuarter(list, st.v, t) || (st.v && pickQuarter(list, '', t));
-  if (!q) return {q: '', l: '', d: ''};
+  if(!q){
+    const sorted=list.filter(x=>parseDate(x.end_date)&&parseDate(x.end_date)<t).sort((a,b)=>parseDate(b.end_date)-parseDate(a.end_date));
+    const recent=sorted.find(x=>variantOf(x.id)===st.v)||sorted.find(x=>!variantOf(x.id));
+    if(!recent)return {q:'',l:'',d:''};
+    const rq=await api(`${st.lang}/quarterlies/${recent.id}/index.json`,{swr:1});
+    const last=good(rq.lessons,x=>safeId(x.id)&&parseDate(x.start_date)<=t).sort((a,b)=>parseDate(b.start_date)-parseDate(a.start_date))[0];
+    if(last)expiredWeek=recent.id+'/'+last.id;
+    return {q:recent.id,l:last?.id||'',d:''};
+  }
   const j = await api(`${st.lang}/quarterlies/${q.id}/index.json`, {swr: 1});
   const les = good(j.lessons, x => safeId(x.id)).find(x => inRange(x.start_date, x.end_date, t));
   if (!les) return {q: q.id, l: '', d: ''};
   if (t.getDay() === 6) return {q: q.id, l: les.id, d: ''};
   const lj = await api(`${st.lang}/quarterlies/${q.id}/lessons/${les.id}/index.json`, {swr: 1});
-  const day = good(lj.days, x => safeId(x.id)).find(x => sameDay(x.date, t));
+  const ds=good(lj.days,x=>safeId(x.id));const day=ds.find(x=>sameDay(dayDate(x,lj.lesson,ds),t));
   return {q: q.id, l: les.id, d: day ? day.id : ''};
 }
 const go = () => st.q ? (st.l ? (st.d ? show('day', st.l + '/' + st.d) : show('days', st.l)) : show('lessons', st.q)) : show('quarters');

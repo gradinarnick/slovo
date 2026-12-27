@@ -21,7 +21,7 @@ new MutationObserver(() => {
     const hd = root.querySelector('header');
     if (hd && !hd.querySelector('[data-t=search]')) {
       const s = hd.querySelector('select'), bt = document.createElement('button');
-      bt.dataset.t = 'search'; bt.setAttribute('aria-label', 'Поиск'); bt.textContent = '🔍';
+      bt.dataset.t = 'search'; bt.setAttribute('aria-label', 'Поиск'); bt.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>';
       hd.insertBefore(bt, s || null);
     }
     if (view?.startsWith('days:')) enhanceDays();
@@ -207,7 +207,7 @@ function scanDay() {
   const b = bodyEl(); if (!b) return;
   let w = b.parentElement;
   if (!w || !w.classList.contains('sspw')) {w = document.createElement('div'); w.className = 'sspw'; b.before(w); w.append(b)}
-  if (!root.querySelector('.sspar')) w.before(parBar());
+  if (!root.querySelector('.sspar')) {const fold=root.querySelector('.ssToolsFold');if(fold)fold.append(parBar());else w.before(parBar())}
   // кнопка конспекта дня
   const t = root.querySelector('.sstools [data-ssact="exp-day"]');
   if (t && !root.querySelector('[data-ssx="plan-day"]')) t.insertAdjacentHTML('afterend', '<button data-ssx="plan-day">📋 Конспект дня</button>');
