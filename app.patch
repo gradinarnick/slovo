@@ -1,7 +1,7 @@
---- a/app.js	2026-12-26 19:27:45.171050366 +0200
-+++ b/app.js	2026-12-26 19:27:45.172467433 +0200
+--- a/app.js
++++ b/app.js
 @@ -3,6 +3,8 @@
- const VER = '2.0.0-beta.2';
+ const VER = '2.0.0-beta.4';
  const $ = s => document.querySelector(s);
  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 +const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -36,9 +36,9 @@
    if (kind === 'cm' && S.set.autoTr && S.set.gkey) box.querySelectorAll('[data-trc]').forEach(x => x.click());
  }
  function aiHtml() {
-@@ -2075,6 +2077,42 @@
+@@ -2188,6 +2190,42 @@
      (x.morph?`<button class="st action" data-form-filter="1">${exact?'Все формы':'Только '+esc(x.morph)}</button>`:'')+pages+
-     rows.map(r=>`<article data-go="${+r.b}:${+r.c}:${+r.v}"><b>${esc(refStr(r.b,r.c,r.v))}</b> · <bdi>${esc(r.word)}</bdi> · ${esc(r.morph)}</article>`).join('')+(rows.length>8?pages:'');
+     [...grouped.values()].map(r=>`<article data-go="${+r.b}:${+r.c}:${+r.v}"><b>${esc(refStr(r.b,r.c,r.v))}</b> ${r.total>1?'× '+r.total:''} · ${[...r.forms.values()].map(f=>'<bdi>'+esc(f.word)+'</bdi> · '+esc(f.morph)).join(' / ')}<p dir="auto">${esc((contexts.get(nkey(r.b,r.c,r.v))||'').replaceAll('&quot;',String.fromCharCode(34)))}</p></article>`).join('')+(rows.length>8?pages:'');
  }
 +// панель действий: закрытие тапом по пустому месту текста и смахиванием вниз
 +$('#ws').addEventListener('click',e=>{
@@ -79,7 +79,7 @@
  $('#ws').addEventListener('click',e=>{
    if(e.target.closest('button,a,.xm,.cmk'))return;
    const el=e.target.closest('.txt .v');
-@@ -2285,7 +2323,7 @@
+@@ -2398,7 +2436,7 @@
  studyStyle.textContent+=`
  :root{--roof:calc(54px + env(safe-area-inset-top));--foot:calc(62px + env(safe-area-inset-bottom));--sea:#12675f;--pale:#dcefe9}
  html[data-dark="1"]{--sea:#83d9c7;--pale:#1a3936}
@@ -88,7 +88,7 @@
  body #tb{height:var(--roof);border-bottom:1px solid var(--line)}
  body #tb button,body #modeRow button,#rail button,.pick button{display:flex;align-items:center;justify-content:center;gap:5px;background:none;border:0;color:inherit;min-width:40px;min-height:40px;font:600 14px system-ui;cursor:pointer;border-radius:11px}
  body #tb button:disabled{opacity:.28}
-@@ -2297,12 +2335,20 @@
+@@ -2410,12 +2448,20 @@
  body #modeRow button.chosen,#rail button[aria-pressed=true]{background:var(--pale);color:var(--sea)}
  #modeRow svg,#rail svg,.pick svg{width:21px;height:21px;flex:none}
  body #ws,body #deck{position:fixed;inset:var(--roof) 0 var(--foot);padding:0;display:block;background:var(--bg)}
@@ -110,23 +110,7 @@
  #ws .txt .ct{font:600 1.28em/1.25 Georgia,serif;color:var(--ink);margin:.5em 0 .7em}
  #ws .txt .vn{font:600 .61em system-ui;vertical-align:super;margin-right:6px;color:var(--sea)}
  #ws .txt .pen{display:none}
-@@ -2338,10 +2384,12 @@
- .pick .opened{display:flex}
- .pick .opened .choice{flex:1}
- .pick .sector{margin:12px 10px 4px;color:var(--ink3);font-size:12px;font-weight:600}
--body #bar{bottom:calc(var(--foot) + 6px);width:max-content;max-width:96%;left:50%;right:auto;transform:translateX(-50%);display:none}
-+body #bar{bottom:calc(var(--foot) + 6px);width:max-content;max-width:calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));left:50%;right:auto;transform:translateX(-50%);display:none}
-+body #bar.open{transform:translateX(-50%)}
- body:not(.studying):not(.paired) #bar.open{display:block}
--body #bar .bar-in{display:flex;flex-wrap:nowrap;background:var(--panel);color:var(--ink);border-color:var(--line);padding:4px 8px}
--body #bar .bar-in button{color:var(--ink);min-height:42px;padding:5px 9px;font:600 13px system-ui}
-+body #bar .bar-in{display:flex;flex-wrap:nowrap;overflow-x:auto;max-width:100%;box-sizing:border-box;-webkit-overflow-scrolling:touch;scrollbar-width:none;box-shadow:0 8px 28px rgba(0,0,0,.28);background:var(--panel);color:var(--ink);border-color:var(--line);padding:4px 8px}
-+body #bar .bar-in::-webkit-scrollbar{display:none}
-+body #bar .bar-in button{touch-action:manipulation;color:var(--ink);min-height:42px;padding:5px 9px;font:600 13px system-ui}
- body #bar .bar-in svg{width:19px;height:19px}
- body #bar .bar-in .on{color:var(--sea)}
- #actions .bar-in{background:transparent;color:var(--ink);flex-wrap:wrap;box-shadow:none;border:0;justify-content:center}
-@@ -2356,7 +2404,7 @@
+@@ -2469,7 +2515,7 @@
  @media(max-height:470px){:root{--roof:44px;--foot:46px}body #modeRow button{flex-direction:row}body #modeRow{padding:0}body #studyBox .tools{padding:0 5px}}
  
  `;
@@ -135,7 +119,7 @@
  /* ---------------- запуск ---------------- */
  (async () => {
    applyStyle();
-@@ -2407,10 +2455,10 @@
+@@ -2520,10 +2566,10 @@
  }
  function bindSync(body, w) {
    if (body._sync) return; body._sync = true;
